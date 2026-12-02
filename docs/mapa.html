@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa da Engine_Xadrez</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: coluna única de leitura (máx. 1080px) com figuras largas; seções numeradas pela ordem do projeto. */
+:root {
+  --bg: #f3f6f5;
+  --surface: #ffffff;
+  --ink: #14202a;
+  --muted: #566a76;
+  --line: #d3dcdf;
+  --accent: #0e6b66;
+  --accent-soft: #d9ece9;
+  --gold: #b7791f;
+  --good: #2b7d52;
+  --bad: #c0392b;
+  --sq-l: #e4ece9;
+  --sq-d: #86a9a5;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1418; --surface: #141e24; --ink: #e5edf0; --muted: #94a6b0; --line: #26353d;
+    --accent: #4fd1c5; --accent-soft: #15302f; --gold: #f2c156; --good: #5fcf97; --bad: #f07a6c;
+    --sq-l: #2c3d42; --sq-d: #46686b; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1418; --surface: #141e24; --ink: #e5edf0; --muted: #94a6b0; --line: #26353d;
+  --accent: #4fd1c5; --accent-soft: #15302f; --gold: #f2c156; --good: #5fcf97; --bad: #f07a6c;
+  --sq-l: #2c3d42; --sq-d: #46686b; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+header.top { padding: 40px 0 24px; border-bottom: 1px solid var(--line); }
+.kicker { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 700 clamp(32px, 6vw, 56px)/1.05 var(--display); margin: 12px 0 14px; letter-spacing: -.02em; text-wrap: balance; }
+.lead { max-width: 62ch; font-size: 18px; color: var(--muted); margin: 0; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 22px; font: 500 14px var(--body); }
+nav.toc a { color: var(--ink); text-decoration: none; border-bottom: 2px solid var(--accent-soft); padding-bottom: 2px; }
+nav.toc a:hover, nav.toc a:focus-visible { border-bottom-color: var(--accent); outline: none; }
+section { padding: 52px 0 8px; }
+h2 { font: 700 clamp(24px, 3.6vw, 34px)/1.15 var(--display); margin: 0 0 10px; letter-spacing: -.01em; text-wrap: balance; }
+h3 { font: 600 18px/1.3 var(--display); margin: 0 0 6px; }
+p { margin: 0 0 14px; max-width: 70ch; }
+.sub { color: var(--muted); max-width: 70ch; margin-bottom: 22px; }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.grid { display: grid; gap: 14px; }
+.g4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.card .n { font: 500 12px var(--mono); color: var(--accent); letter-spacing: .06em; }
+.card p { margin: 6px 0 0; font-size: 15px; max-width: none; }
+.tag { display: inline-block; font: 500 12px var(--mono); padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+figure { margin: 18px 0 0; }
+figure svg { width: 100%; height: auto; display: block; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; max-width: 75ch; }
+svg text { font-family: var(--body); fill: currentColor; }
+svg .mono { font-family: var(--mono); }
+.box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+.box-acc { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+.box-gold { fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.lbl { font-size: 12px; fill: var(--muted); }
+.ttl { font-size: 13px; font-weight: 600; }
+.ln { stroke: currentColor; stroke-width: 1.3; fill: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+button.opt { font: 500 14px var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+button.opt[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+button.opt:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stat { font: 500 14px var(--mono); }
+.stat b { font-size: 22px; font-family: var(--display); }
+.calc { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+label { display: block; font: 500 13px var(--body); color: var(--muted); margin-bottom: 4px; }
+input[type=number] { width: 100%; font: 500 15px var(--mono); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); margin-bottom: 12px; }
+.res { display: grid; gap: 6px; margin-top: 6px; font-size: 15px; }
+.res > div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding: 4px 0; }
+.res b { font-family: var(--mono); font-weight: 500; }
+.pill { font: 500 13px var(--mono); padding: 3px 10px; border-radius: 99px; border: 1px solid currentColor; }
+.ok { color: var(--good); } .no { color: var(--bad); } .mid { color: var(--gold); }
+.mock { display: grid; gap: 14px; grid-template-columns: minmax(280px, 420px) 1fr; align-items: start; }
+@media (max-width: 760px) { .mock { grid-template-columns: 1fr; } }
+.bwrap { display: flex; gap: 8px; }
+.evalbar { width: 18px; border-radius: 4px; background: #1d2a31; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid var(--line); }
+.evalbar i { display: block; background: #f4f6f5; width: 100%; height: 56%; }
+.boardbox { position: relative; flex: 1; aspect-ratio: 1; }
+.board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; height: 100%; border-radius: 6px; overflow: hidden; }
+.sq { display: flex; align-items: center; justify-content: center; font-size: clamp(20px, 5.4vw, 38px); line-height: 1; user-select: none; }
+.sq.l { background: var(--sq-l); } .sq.d { background: var(--sq-d); }
+.sq.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 1px #000; } .sq.b { color: #0b1114; text-shadow: 0 0 1px #fff; }
+.arrows { position: absolute; inset: 0; pointer-events: none; }
+.lines { width: 100%; border-collapse: collapse; font-size: 15px; }
+.lines th { text-align: left; font: 500 12px var(--mono); color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.lines td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.bar.weak i { background: var(--bad); }
+.note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.phases { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.ph { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.ph.now { border-left-color: var(--accent); }
+.ph .h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ph .id { font: 500 13px var(--mono); color: var(--accent); }
+.ph .ef { font: 500 12px var(--mono); color: var(--muted); }
+.ph p { font-size: 14px; margin: 6px 0 0; max-width: none; }
+.ph .done { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.ph .done b { color: var(--ink); font-weight: 600; }
+.warn { border-left: 4px solid var(--gold); background: var(--surface); border-radius: 8px; padding: 14px 16px; }
+.src { font-size: 14px; color: var(--muted); }
+.src a { color: var(--accent); }
+footer { padding: 48px 0 60px; color: var(--muted); font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="kicker">Projeto em andamento · fases 0 e 1 prontas</div>
+  <h1>Mapa da Engine_Xadrez</h1>
+  <p class="lead">Como uma engine de xadrez pensa, como ela aprende a avaliar posições, como mostramos isso na tela e como provamos que ela ficou mais forte. Tudo explicado do zero, com a matemática conferida por testes.</p>
+  <nav class="toc" aria-label="Seções">
+    <a href="#ideia">A ideia</a><a href="#arquitetura">Arquitetura</a><a href="#busca">Busca</a><a href="#rede">Rede NNUE</a>
+    <a href="#ciclo">Ciclo de treino</a><a href="#medir">Medir</a><a href="#tela">A tela</a><a href="#fases">Fases</a><a href="#abertas">Decisões</a>
+  </nav>
+</header>
+
+<section id="ideia">
+  <h2>A ideia em quatro perguntas</h2>
+  <p class="sub">"Uma IA que se adapta ao tabuleiro, acha lances fortes, aprende com os erros e prova que é forte" junta quatro problemas. Cada um tem uma peça própria.</p>
+  <div class="grid g4">
+    <div class="card"><div class="n">1 · AVALIAÇÃO</div><h3>Quem está melhor e por quanto?</h3><p>Uma rede neural pequena (NNUE) lê as peças e as casas e devolve uma nota em centipawns. É o "se adapta ao tabuleiro".</p></div>
+    <div class="card"><div class="n">2 · BUSCA</div><h3>Qual lance escolher?</h3><p>Testa lances e respostas até certa profundidade, usando a nota nas pontas, e corta o que não importa (alpha-beta).</p></div>
+    <div class="card"><div class="n">3 · APRENDIZADO</div><h3>Onde ela erra e como melhora?</h3><p>Joga, mede as fraquezas por tema, treina nesses casos e só aceita o novo modelo se passar num teste estatístico.</p></div>
+    <div class="card"><div class="n">4 · VALIDAÇÃO</div><h3>Quão forte é, de verdade?</h3><p>Partidas contra versões anteriores e contra engines de referência, com Elo e intervalo de confiança.</p></div>
+  </div>
+  <p style="margin-top:18px"><span class="tag">Decisão da pesquisa</span> Treinar do zero no estilo AlphaZero não cabe num computador pessoal: o AlphaZero usou milhares de TPUs, e a estimativa para uma GPU doméstica é de anos. O caminho viável é <b>busca clássica + rede de avaliação pequena, treinada com posições já avaliadas</b>, a mesma receita do Stockfish desde 2020.</p>
+</section>
+
+<section id="arquitetura">
+  <h2>Arquitetura em camadas</h2>
+  <p class="sub">Cada camada só conhece as de baixo. A engine não sabe que existe tela nem treino: a interface conversa com ela pelo protocolo UCI, como qualquer programa de xadrez.</p>
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 960 470" role="img" aria-label="Camadas do projeto: interface no topo, análise abaixo, engine e validação lado a lado, aprendizado na base, com as setas de dados entre elas" style="min-width:720px">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect class="box" x="40" y="14" width="880" height="62" rx="8"/>
+      <text class="ttl" x="60" y="40">INTERFACE · PySide6</text>
+      <text class="lbl" x="60" y="60">tabuleiro · lances fortes (MultiPV) · barra e gráfico de avaliação · relatório de fraquezas</text>
+      <line class="ln" x1="480" y1="76" x2="480" y2="106" marker-end="url(#ar)"/>
+      <text class="lbl" x="494" y="96">consome</text>
+      <rect class="box" x="40" y="108" width="880" height="62" rx="8"/>
+      <text class="ttl" x="60" y="134">ANÁLISE · analysis/ diagnose/</text>
+      <text class="lbl" x="60" y="154">chance de vitória · classificador de lances · mapa de calor · diagnóstico por tema</text>
+      <line class="ln" x1="260" y1="170" x2="260" y2="214" marker-end="url(#ar)"/>
+      <text class="lbl" x="274" y="196">pede avaliações</text>
+      <line class="ln" x1="700" y1="214" x2="700" y2="170" marker-end="url(#ar)"/>
+      <text class="lbl" x="714" y="196">entrega relatórios</text>
+      <rect class="box-acc" x="40" y="216" width="500" height="112" rx="8"/>
+      <text class="ttl" x="60" y="242">ENGINE · core/ search/ eval/ uci/</text>
+      <text class="lbl" x="60" y="264">tabuleiro e lances legais · alpha-beta com quiescência</text>
+      <text class="lbl" x="60" y="284">avaliação: material + tabelas → rede NNUE</text>
+      <text class="lbl" x="60" y="304">fala UCI com qualquer programa de xadrez</text>
+      <rect class="box" x="600" y="216" width="320" height="112" rx="8"/>
+      <text class="ttl" x="620" y="242">VALIDAÇÃO · validation/</text>
+      <text class="lbl" x="620" y="264">perft · suítes táticas</text>
+      <text class="lbl" x="620" y="284">SPRT · gauntlet · Elo com intervalo</text>
+      <line class="ln" x1="540" y1="272" x2="598" y2="272" marker-end="url(#ar)" marker-start="url(#ar)"/>
+      <text class="lbl mono" x="545" y="262">UCI</text>
+      <line class="ln" x1="290" y1="372" x2="290" y2="330" marker-end="url(#ar)"/>
+      <text class="lbl" x="304" y="356">carrega os pesos</text>
+      <line class="ln" x1="760" y1="328" x2="760" y2="372" marker-end="url(#ar)"/>
+      <text class="lbl" x="774" y="356">promove ou descarta</text>
+      <rect class="box" x="40" y="374" width="880" height="82" rx="8"/>
+      <text class="ttl" x="60" y="400">APRENDIZADO · data/ nn/</text>
+      <text class="lbl" x="60" y="422">dados (Lichess, autojogo) → treino em PyTorch → exporta rede quantizada → candidato</text>
+      <text class="lbl" x="60" y="442">sem treino contínuo durante a partida: só ciclos discretos e verificados</text>
+    </svg>
+    </div>
+    <figcaption>Em destaque, a engine. O Python do aprendizado e da análise conversa com ela por arquivos de pesos e por UCI, o que permite trocar o núcleo por Rust sem mexer no resto.</figcaption>
+  </figure>
+</section>
+
+<section id="busca">
+  <h2>Como a engine escolhe um lance</h2>
+  <p class="sub">A busca explora a árvore de lances. O alpha-beta descarta ramos que não podem mudar a decisão. Quanto melhor a ordem em que os lances são testados, mais ele corta. Mude a ordem abaixo e veja quantas posições finais precisam ser avaliadas, em uma árvore de 27 folhas.</p>
+  <div class="controls" role="group" aria-label="Ordem dos lances">
+    <button class="opt" data-ord="bad" aria-pressed="false">Ordem ruim</button>
+    <button class="opt" data-ord="nat" aria-pressed="true">Ordem do exemplo</button>
+    <button class="opt" data-ord="good" aria-pressed="false">Ordem perfeita</button>
+    <button class="opt" data-mm="1" aria-pressed="false">Minimax puro</button>
+  </div>
+  <p class="stat" id="treeStat" aria-live="polite"></p>
+  <figure>
+    <div class="fig"><svg id="tree" viewBox="0 0 700 250" role="img" aria-label="Árvore de busca de 27 folhas com ramos cortados em cinza" style="min-width:640px"></svg></div>
+    <figcaption>Quadrados são nós de quem joga (maximiza), círculos são nós do adversário (minimiza). Folhas em cinza com × nunca foram avaliadas. Com a ordem perfeita, 11 de 27 folhas bastam; em árvores reais a economia chega a milhares de vezes. Fórmula e exemplo com 35 lances por posição estão em docs/03_MATEMATICA.md.</figcaption>
+  </figure>
+</section>
+
+<section id="rede">
+  <h2>Como a rede enxerga o tabuleiro</h2>
+  <p class="sub">A rede NNUE tem uma entrada para cada combinação de cor, peça e casa: 2 × 6 × 64 = 768. Em qualquer posição só até 32 entradas estão ligadas, e um lance muda duas ou três. Por isso a primeira camada é atualizada somando e subtraindo colunas, sem recalcular tudo.</p>
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 960 330" role="img" aria-label="Fluxo da rede: posição vira 768 entradas esparsas, duas perspectivas geram dois acumuladores, concatenam, passam por SCReLU e dão a nota" style="min-width:760px">
+      <rect class="box" x="20" y="50" width="150" height="90" rx="8"/>
+      <text class="ttl" x="36" y="78">Posição</text>
+      <text class="lbl" x="36" y="98">só as peças presentes</text>
+      <text class="lbl" x="36" y="116">viram índices (≤ 32)</text>
+      <text class="lbl" x="20" y="164">768 = 2 cores × 6 peças × 64 casas</text>
+      <line class="ln" x1="170" y1="80" x2="250" y2="60" marker-end="url(#ar)"/>
+      <line class="ln" x1="170" y1="110" x2="250" y2="140" marker-end="url(#ar)"/>
+      <rect class="box-acc" x="252" y="30" width="190" height="62" rx="8"/>
+      <text class="ttl" x="268" y="56">Acumulador nosso</text>
+      <text class="lbl" x="268" y="76">b + soma das colunas W[i]</text>
+      <rect class="box-acc" x="252" y="110" width="190" height="62" rx="8"/>
+      <text class="ttl" x="268" y="136">Acumulador deles</text>
+      <text class="lbl" x="268" y="156">tabuleiro espelhado</text>
+      <line class="ln" x1="442" y1="61" x2="520" y2="95" marker-end="url(#ar)"/>
+      <line class="ln" x1="442" y1="141" x2="520" y2="108" marker-end="url(#ar)"/>
+      <rect class="box" x="522" y="64" width="140" height="74" rx="8"/>
+      <text class="ttl" x="538" y="92">SCReLU</text>
+      <text class="lbl mono" x="538" y="112">clamp(x,0,1)²</text>
+      <text class="lbl" x="538" y="128">e concatena (2H)</text>
+      <line class="ln" x1="662" y1="101" x2="720" y2="101" marker-end="url(#ar)"/>
+      <rect class="box" x="722" y="64" width="110" height="74" rx="8"/>
+      <text class="ttl" x="738" y="92">Saída</text>
+      <text class="lbl" x="738" y="112">1 número</text>
+      <line class="ln" x1="832" y1="101" x2="870" y2="101" marker-end="url(#ar)"/>
+      <text class="ttl" x="876" y="106">cp</text>
+      <rect class="box-gold" x="20" y="200" width="920" height="110" rx="8"/>
+      <text class="ttl" x="40" y="228">Atualização incremental (o "E" de NNUE)</text>
+      <text class="mono" x="40" y="254" style="font-size:14px">Cavalo g1 → f3:   acc = acc − W[cavalo branco em g1] + W[cavalo branco em f3]</text>
+      <text class="mono" x="40" y="276" style="font-size:14px">Captura:           acc = acc − W[peça movida] + W[peça na nova casa] − W[peça capturada]</text>
+      <text class="lbl" x="40" y="298">Em inteiros a conta é exata. Nos números do Stockfish, desligar isso custou cerca de 46% da velocidade e 67 Elo.</text>
+    </svg>
+    </div>
+    <figcaption>A primeira versão será (768 → H) × 2 → 1, sem camadas extras. O autor do treinador bullet aconselha começar assim e só crescer a rede medindo o Elo a cada passo.</figcaption>
+  </figure>
+</section>
+
+<section id="ciclo">
+  <h2>O ciclo que "vai treinando"</h2>
+  <p class="sub">Treinar só nos erros faz a rede esquecer o resto, e treinar mais nem sempre melhora. Por isso o ciclo tem um portão: o candidato só vira campeão se o teste SPRT aceitar que ele é melhor.</p>
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 960 330" role="img" aria-label="Ciclo: campeão joga, diagnóstico por tema, seleção de dados, treino do candidato, teste SPRT, promove ou descarta e volta ao campeão" style="min-width:760px">
+      <rect class="box-acc" x="20" y="120" width="130" height="70" rx="8"/>
+      <text class="ttl" x="38" y="150">Campeão</text><text class="lbl" x="38" y="170">joga partidas</text>
+      <line class="ln" x1="150" y1="155" x2="190" y2="155" marker-end="url(#ar)"/>
+      <rect class="box" x="192" y="120" width="140" height="70" rx="8"/>
+      <text class="ttl" x="208" y="146">Diagnóstico</text><text class="lbl" x="208" y="164">erro por tema</text><text class="lbl" x="208" y="180">e fase do jogo</text>
+      <line class="ln" x1="332" y1="155" x2="372" y2="155" marker-end="url(#ar)"/>
+      <rect class="box" x="374" y="120" width="140" height="70" rx="8"/>
+      <text class="ttl" x="390" y="146">Seleção</text><text class="lbl" x="390" y="164">mais casos difíceis</text><text class="lbl" x="390" y="180">+ amostra geral</text>
+      <line class="ln" x1="514" y1="155" x2="554" y2="155" marker-end="url(#ar)"/>
+      <rect class="box" x="556" y="120" width="130" height="70" rx="8"/>
+      <text class="ttl" x="572" y="146">Treino</text><text class="lbl" x="572" y="164">candidato novo</text><text class="lbl" x="572" y="180">(PyTorch)</text>
+      <line class="ln" x1="686" y1="155" x2="726" y2="155" marker-end="url(#ar)"/>
+      <rect class="box-gold" x="728" y="110" width="150" height="90" rx="8"/>
+      <text class="ttl" x="746" y="140">Teste SPRT</text><text class="lbl" x="746" y="160">candidato vs campeão</text><text class="lbl" x="746" y="178">pares, aberturas fixas</text>
+      <path class="ln" d="M803 200 L803 262 L85 262 L85 192" marker-end="url(#ar)"/>
+      <text class="lbl" x="300" y="254">H1 aceito: o candidato promove e vira o novo campeão</text>
+      <path class="ln" d="M803 110 L803 52 L420 52" marker-end="url(#ar)" stroke-dasharray="5 4"/>
+      <text class="lbl" x="440" y="44">H0 aceito: descarta e volta a diagnosticar</text>
+      <text class="lbl" x="20" y="302">Guarda por modelo: hash do código, dos dados, da configuração e a semente. Voltar atrás é sempre possível.</text>
+    </svg>
+    </div>
+    <figcaption>"Adaptar" aqui significa ciclos discretos e verificados. Aprender durante a partida fica de fora: é frágil e difícil de validar.</figcaption>
+  </figure>
+</section>
+
+<section id="medir">
+  <h2>Medir a força sem se enganar</h2>
+  <p class="sub">Duas calculadoras com as mesmas fórmulas dos testes do repositório (<code>tests/test_math.py</code>). Valores iniciais: o exemplo de docs/03_MATEMATICA.md.</p>
+  <div class="calc">
+    <div class="card">
+      <h3>Avaliação → chance de vitória → classe do lance</h3>
+      <div class="row">
+        <div><label for="bestCp">Melhor lance (cp)</label><input id="bestCp" type="number" value="150" step="10"></div>
+        <div><label for="playCp">Lance jogado (cp)</label><input id="playCp" type="number" value="-50" step="10"></div>
+      </div>
+      <div class="res" aria-live="polite">
+        <div><span>Chance de vitória antes</span><b id="wBest"></b></div>
+        <div><span>Chance de vitória depois</span><b id="wPlay"></b></div>
+        <div><span>Pontos esperados perdidos</span><b id="lossEp"></b></div>
+        <div><span>Classe</span><b id="cls"></b></div>
+      </div>
+      <p class="note">Centipawns não são lineares: perder 100 cp saindo de +1000 custa quase nada, saindo de 0 custa muito mais. Limiares do Chess.com com a curva do Lichess como aproximação.</p>
+    </div>
+    <div class="card">
+      <h3>Resultado de um match → Elo e SPRT</h3>
+      <div class="row">
+        <div><label for="mW">Vitórias</label><input id="mW" type="number" value="400" min="0"></div>
+        <div><label for="mD">Empates</label><input id="mD" type="number" value="300" min="0"></div>
+        <div><label for="mL">Derrotas</label><input id="mL" type="number" value="300" min="0"></div>
+      </div>
+      <div class="row">
+        <div><label for="e0">H0: Elo</label><input id="e0" type="number" value="0"></div>
+        <div><label for="e1">H1: Elo</label><input id="e1" type="number" value="5"></div>
+      </div>
+      <div class="res" aria-live="polite">
+        <div><span>Elo estimado</span><b id="rElo"></b></div>
+        <div><span>Intervalo de 95%</span><b id="rCi"></b></div>
+        <div><span>Chance de ser mais forte (LOS)</span><b id="rLos"></b></div>
+        <div><span>LLR (limites ±2,944)</span><b id="rLlr"></b></div>
+        <div><span>Decisão do SPRT</span><b id="rDec"></b></div>
+      </div>
+      <p class="note">Modelo trinomial. Com aberturas espelhadas, o fastchess usa o pentanomial, que é mais preciso. Não pare de olhar o intervalo quando gostar do número: o SPRT é o procedimento que permite acompanhar sem inflar o erro.</p>
+    </div>
+  </div>
+  <p style="margin-top:18px">Quatro perguntas, quatro réguas: <b>perft</b> diz se as regras estão certas, <b>suítes táticas</b> pegam regressões, <b>SPRT</b> diz se uma mudança ajudou, e o <b>gauntlet</b> contra engines de nível conhecido dá a força absoluta, com intervalo.</p>
+</section>
+
+<section id="tela">
+  <h2>A tela</h2>
+  <p class="sub">Esboço da interface (PySide6). A posição é real (1.e4 e5 2.Cf3 Cc6 3.Bc4, pretas a jogar), mas <b>as notas e os percentuais abaixo são valores de exemplo</b>, não saída de engine.</p>
+  <div class="mock">
+    <div>
+      <div class="bwrap">
+        <div class="evalbar" aria-label="Barra de avaliação, exemplo: brancas com pequena vantagem"><i></i></div>
+        <div class="boardbox"><div class="board" id="board" role="img" aria-label="Tabuleiro após 1.e4 e5 2.Cf3 Cc6 3.Bc4"></div>
+          <svg class="arrows" id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+      </div>
+      <p class="note">Seta cheia: lance preferido. Seta fina: alternativas. Em versões futuras, o mapa de calor mostra quem controla cada casa.</p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Lances que ela considera fortes <span class="tag">exemplo</span></h3>
+        <table class="lines"><thead><tr><th>#</th><th>Lance</th><th>Nota</th><th>Linha principal</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Cf6</td><td class="mono">+0,22</td><td class="mono">d3 Bc5 c3 d6</td></tr>
+          <tr><td>2</td><td>Bc5</td><td class="mono">+0,28</td><td class="mono">c3 Cf6 d4 exd4</td></tr>
+          <tr><td>3</td><td>Be7</td><td class="mono">+0,36</td><td class="mono">d4 d6 dxe5 Cxe5</td></tr>
+        </tbody></table>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Pontos fortes e fracos <span class="tag">exemplo</span></h3>
+        <div class="res" style="gap:12px">
+          <div style="display:block"><span>Táticas simples</span><div class="bar"><i style="width:84%"></i></div></div>
+          <div style="display:block"><span>Finais de torre</span><div class="bar"><i style="width:63%"></i></div></div>
+          <div style="display:block"><span>Segurança do rei</span><div class="bar weak"><i style="width:41%"></i></div></div>
+        </div>
+        <p class="note">Ranking por impacto = frequência × perda média de pontos esperados, com intervalo de confiança por bootstrap. É a lista que alimenta o ciclo de treino.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fases">
+  <h2>Roadmap em dez fases</h2>
+  <p class="sub">Cada fase termina com um critério que passa ou falha. Esforço relativo: P uma ou duas sessões, M algumas, G muitas. Não há prazos em semanas porque a pesquisa não dá base para prometê-los.</p>
+  <div class="phases">
+    <div class="ph"><div class="h"><span class="id">F0 · feita</span><span class="ef">fundação</span></div><h3>Fundação e pesquisa</h3><p>Sete pesquisas, documentação, módulos de matemática testados.</p><div class="done"><b>Pronto quando:</b> pytest passa e o primeiro commit está no GitHub.</div></div>
+    <div class="ph now"><div class="h"><span class="id">F1 · feita (Rust)</span><span class="ef">M</span></div><h3>Tabuleiro e lances</h3><p>Posição, FEN, lances legais, fazer e desfazer, hash de Zobrist. 22,8 M nós/s.</p><div class="done"><b>Feito:</b> perft bate nas 6 posições canônicas; 6.400 posições aleatórias conferem com o python-chess. Próximo: F2.</div></div>
+    <div class="ph"><div class="h"><span class="id">F2</span><span class="ef">M</span></div><h3>Busca e avaliação clássica</h3><p>Alpha-beta, quiescência, material e tabelas de peça-casa.</p><div class="done"><b>Pronto quando:</b> acha mates em 2 e 3 e vence um jogador aleatório 100 a 0.</div></div>
+    <div class="ph"><div class="h"><span class="id">F3</span><span class="ef">M</span></div><h3>UCI e partidas</h3><p>Protocolo, MultiPV, scripts de match com fastchess e SPRT.</p><div class="done"><b>Pronto quando:</b> passa em fastchess --compliance e roda 200 jogos sem travar.</div></div>
+    <div class="ph"><div class="h"><span class="id">F4</span><span class="ef">G</span></div><h3>Técnicas de busca</h3><p>Transposição, ordenação, PVS, null-move, LMR. Uma por vez, cada uma com SPRT.</p><div class="done"><b>Pronto quando:</b> +300 Elo sobre a F2, medido. Decisão de linguagem (D1).</div></div>
+    <div class="ph"><div class="h"><span class="id">F5</span><span class="ef">M</span></div><h3>Camada de análise</h3><p>Classificação de lances, chance de vitória, mapa de calor, termos da avaliação.</p><div class="done"><b>Pronto quando:</b> classes batem com as do Lichess em 80% dos lances de 5 partidas.</div></div>
+    <div class="ph"><div class="h"><span class="id">F6</span><span class="ef">M</span></div><h3>Interface</h3><p>Tabuleiro, jogar contra a engine, lances fortes, barra e gráfico, importar PGN.</p><div class="done"><b>Pronto quando:</b> uma partida completa e uma análise de partida do Lichess funcionam.</div></div>
+    <div class="ph"><div class="h"><span class="id">F7</span><span class="ef">G</span></div><h3>Dados e primeira rede</h3><p>Leitura do Lichess, treino (768 → H) × 2 → 1, atualização incremental na engine.</p><div class="done"><b>Pronto quando:</b> engine com rede vence a clássica no SPRT.</div></div>
+    <div class="ph"><div class="h"><span class="id">F8</span><span class="ef">G</span></div><h3>Diagnóstico e ciclo</h3><p>Fraquezas por categoria, autojogo, ciclo com portão SPRT.</p><div class="done"><b>Pronto quando:</b> dois ciclos completos, um candidato rejeitado e outro promovido.</div></div>
+    <div class="ph"><div class="h"><span class="id">F9</span><span class="ef">aberto</span></div><h3>Força e vitrine</h3><p>Gauntlet com Elo e intervalo, bot no Lichess, livro, Syzygy, refinos da rede.</p><div class="done"><b>Pronto quando:</b> relatório de Elo calibrado publicado.</div></div>
+  </div>
+</section>
+
+<section id="abertas">
+  <h2>Decisões tomadas e o que é "seu"</h2>
+  <div class="warn">
+    <p><b>Linguagem.</b> Núcleo em <b>Rust</b> desde o início (tabuleiro, busca, avaliação, UCI); Python para treino, dados, análise, UI e validação. Fase 1 pronta: perft correto nas 6 posições canônicas, conferido contra o python-chess em 6.400 posições aleatórias, a 22,8 milhões de nós por segundo (linha de base).</p>
+    <p><b>Hardware e meta.</b> RTX 3060 de 12 GB: o gargalo é gerar dados, não treinar. Meta: jogar contra outras engines e tentar vencer, subindo uma escada de adversários medida com gauntlet.</p>
+    <p><b>Aprender com o tempo.</b> Todas as posições encontradas vão para um arquivo; ciclos discretos de treino, cada candidato passa por SPRT antes de virar campeão.</p>
+    <p style="margin:0"><b>AlphaZero já existe, e o Lc0 também.</b> Não competimos por paradigma novo. A assinatura do projeto são três hipóteses testáveis por ablação: (H1) treino dirigido por fraquezas, (H2) cabeças auxiliares explicáveis, (H3) aprendizado por experiência contra outras engines, com perfil por adversário. A pesquisa não achou essas combinações, o que não prova ineditismo. Detalhes em docs/07_ASSINATURA.md.</p>
+  </div>
+  <p class="sub" style="margin-top:20px">O que a pesquisa <b>não</b> consegue prometer: um Elo final. Os ganhos por técnica citados na literatura são estimativas de blog; aqui só vale o que o nosso SPRT medir.</p>
+</section>
+
+<footer>
+  <p class="src">Fontes principais: <a href="https://www.chessprogramming.org/">Chess Programming Wiki</a> · <a href="https://github.com/official-stockfish/nnue-pytorch/blob/master/docs/nnue.md">guia NNUE do Stockfish</a> · <a href="https://github.com/jw1912/bullet">bullet</a> · <a href="https://lichess.org/page/accuracy">precisão no Lichess</a> · <a href="https://arxiv.org/abs/1712.01815">AlphaZero</a> · <a href="https://arxiv.org/abs/2402.04494">destilação do Stockfish</a> · <a href="https://github.com/Disservin/fastchess">fastchess</a> · <a href="https://database.lichess.org/">base aberta do Lichess</a>. A lista completa, com o grau de confiança de cada afirmação, está em docs/pesquisa/ no repositório.</p>
+</footer>
+</div>
+
+<script>
+const K = 0.00368208;
+const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-K * cp)) - 1);
+const ep = cp => winPct(cp) / 100;
+const eloFromScore = s => 400 * Math.log10(s / (1 - s));
+const scoreFromElo = e => 1 / (1 + Math.pow(10, -e / 400));
+function classify(bestCp, playedCp) {
+  const loss = Math.max(0, ep(bestCp) - ep(playedCp));
+  const t = [[0, 'Best'], [0.02, 'Excellent'], [0.05, 'Good'], [0.10, 'Inaccuracy'], [0.20, 'Mistake']];
+  for (const [lim, name] of t) if (loss <= lim) return { loss, name };
+  return { loss, name: 'Blunder' };
+}
+function erf(x) {
+  const s = Math.sign(x); x = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return s * y;
+}
+function match(W, D, L, elo0, elo1, alpha, beta) {
+  const N = W + D + L;
+  if (N === 0) return null;
+  const s = (W + D / 2) / N;
+  const out = { N, s };
+  if (s <= 0 || s >= 1) return out;
+  const v = (W / N + D / (4 * N)) - s * s;
+  const se = Math.sqrt(v / N);
+  out.elo = eloFromScore(s);
+  out.lo = eloFromScore(Math.max(1e-9, s - 1.96 * se));
+  out.hi = eloFromScore(Math.min(1 - 1e-9, s + 1.96 * se));
+  out.los = (W + L) === 0 ? 0.5 : 0.5 * (1 + erf(((W - L) / Math.sqrt(W + L)) / Math.SQRT2));
+  out.A = Math.log(beta / (1 - alpha));
+  out.B = Math.log((1 - beta) / alpha);
+  if (W && D && L) {
+    const s0 = scoreFromElo(elo0), s1 = scoreFromElo(elo1);
+    out.llr = N * (s1 - s0) * (2 * s - s0 - s1) / (2 * v);
+    out.decision = out.llr > out.B ? 'H1' : out.llr < out.A ? 'H0' : 'continue';
+  }
+  return out;
+}
+
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 1) => x.toFixed(d).replace('.', ',');
+
+/* ---- calculadoras ---- */
+function updWin() {
+  const b = +$('bestCp').value, p = +$('playCp').value;
+  const c = classify(b, p);
+  $('wBest').textContent = fmt(winPct(b), 2) + '%';
+  $('wPlay').textContent = fmt(winPct(p), 2) + '%';
+  $('lossEp').textContent = fmt(c.loss, 3);
+  const cls = c.name;
+  const tone = ['Best', 'Excellent', 'Good'].includes(cls) ? 'ok' : cls === 'Inaccuracy' ? 'mid' : 'no';
+  $('cls').innerHTML = '<span class="pill ' + tone + '">' + cls + '</span>';
+}
+function updMatch() {
+  const W = Math.max(0, +$('mW').value | 0), D = Math.max(0, +$('mD').value | 0), L = Math.max(0, +$('mL').value | 0);
+  const r = match(W, D, L, +$('e0').value, +$('e1').value, 0.05, 0.05);
+  const dash = '—';
+  if (!r || r.elo === undefined) { ['rElo', 'rCi', 'rLos', 'rLlr', 'rDec'].forEach(i => $(i).textContent = dash); return; }
+  $('rElo').textContent = (r.elo >= 0 ? '+' : '') + fmt(r.elo, 1);
+  $('rCi').textContent = fmt(r.lo, 1) + ' a ' + fmt(r.hi, 1);
+  $('rLos').textContent = fmt(r.los * 100, 1) + '%';
+  if (r.llr === undefined) { $('rLlr').textContent = dash; $('rDec').textContent = 'precisa de V, E e D > 0'; return; }
+  $('rLlr').textContent = fmt(r.llr, 3);
+  const t = { H1: ['ok', 'H1 aceita: melhorou'], H0: ['no', 'H0 aceita: sem ganho'], continue: ['mid', 'continuar jogando'] }[r.decision];
+  $('rDec').innerHTML = '<span class="pill ' + t[0] + '">' + t[1] + '</span>';
+}
+['bestCp', 'playCp'].forEach(i => $(i).addEventListener('input', updWin));
+['mW', 'mD', 'mL', 'e0', 'e1'].forEach(i => $(i).addEventListener('input', updMatch));
+updWin(); updMatch();
+
+/* ---- árvore alpha-beta: 27 folhas, raiz MAX -> MIN -> MAX -> folhas ---- */
+const LEAVES = [3, 5, 2, 9, 1, 4, 6, 7, 0, -2, 8, 3, 4, 4, 5, 1, -3, 2, 7, 2, 6, 0, 5, 9, 3, 1, 8];
+function build() {
+  let i = 0;
+  const mk = (type, depth) => {
+    if (depth === 3) return { leaf: true, v: LEAVES[i++] };
+    const n = { type, kids: [] };
+    for (let k = 0; k < 3; k++) n.kids.push(mk(type === 'max' ? 'min' : 'max', depth + 1));
+    return n;
+  };
+  return mk('max', 0);
+}
+function mm(n) {
+  if (n.leaf) return n.v;
+  const vs = n.kids.map(mm);
+  n.val = n.type === 'max' ? Math.max(...vs) : Math.min(...vs);
+  return n.val;
+}
+function order(n, mode) {
+  if (n.leaf) return;
+  n.kids.forEach(k => order(k, mode));
+  if (mode === 'nat') return;
+  const val = k => (k.leaf ? k.v : k.val);
+  const best = (a, b) => (n.type === 'max' ? val(b) - val(a) : val(a) - val(b));
+  n.kids.sort(mode === 'good' ? best : (a, b) => best(b, a));
+}
+function ab(n, alpha, beta, prune) {
+  n.seen = true;
+  if (n.leaf) { n.ab = n.v; return n.v; }
+  let v = n.type === 'max' ? -Infinity : Infinity;
+  for (const k of n.kids) {
+    const r = ab(k, alpha, beta, prune);
+    if (n.type === 'max') { v = Math.max(v, r); alpha = Math.max(alpha, v); }
+    else { v = Math.min(v, r); beta = Math.min(beta, v); }
+    if (prune && alpha >= beta) break;
+  }
+  n.ab = v;
+  return v;
+}
+function layout(n, depth, st) {
+  n.y = 30 + depth * 62;
+  if (n.leaf) { n.x = 24 + st.i++ * 24.5; return; }
+  n.kids.forEach(k => layout(k, depth + 1, st));
+  n.x = (n.kids[0].x + n.kids[n.kids.length - 1].x) / 2;
+}
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, txt) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (txt !== undefined) e.textContent = txt;
+  return e;
+}
+let ord = 'nat', full = false;
+function drawTree() {
+  const root = build(); mm(root); order(root, ord);
+  ab(root, -Infinity, Infinity, !full);
+  layout(root, 0, { i: 0 });
+  const svg = $('tree'); svg.replaceChildren();
+  let leaves = 0;
+  const walk = n => {
+    if (n.leaf && n.seen) leaves++;
+    if (n.leaf) return;
+    n.kids.forEach(k => {
+      svg.appendChild(el('line', { x1: n.x, y1: n.y + 8, x2: k.x, y2: k.y - 8, stroke: 'currentColor', 'stroke-width': 1.2, opacity: k.seen ? 1 : .22, 'stroke-dasharray': k.seen ? '' : '3 3' }));
+      walk(k);
+    });
+  };
+  walk(root);
+  const draw = n => {
+    const op = n.seen ? 1 : .3;
+    if (n.leaf) {
+      svg.appendChild(el('rect', { x: n.x - 10, y: n.y - 8, width: 20, height: 18, rx: 3, fill: n.seen ? 'var(--accent-soft)' : 'none', stroke: n.seen ? 'var(--accent)' : 'currentColor', 'stroke-width': 1.2, opacity: op }));
+      svg.appendChild(el('text', { x: n.x, y: n.y + 5, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', opacity: n.seen ? 1 : .5 }, n.seen ? n.v : '×'));
+      return;
+    }
+    n.kids.forEach(draw);
+    const lab = n.seen ? n.ab : '';
+    if (n.type === 'max') svg.appendChild(el('rect', { x: n.x - 11, y: n.y - 11, width: 22, height: 22, rx: 3, fill: 'var(--surface)', stroke: 'currentColor', 'stroke-width': 1.4, opacity: op }));
+    else svg.appendChild(el('circle', { cx: n.x, cy: n.y, r: 11, fill: 'var(--surface)', stroke: 'currentColor', 'stroke-width': 1.4, opacity: op }));
+    svg.appendChild(el('text', { x: n.x, y: n.y + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, class: 'mono', opacity: op }, lab));
+  };
+  draw(root);
+  const pct = Math.round(leaves / 27 * 100);
+  $('treeStat').innerHTML = 'Folhas avaliadas: <b>' + leaves + '</b> de 27 (' + pct + '%) · valor da raiz: <b>' + root.ab + '</b>';
+}
+document.querySelectorAll('button[data-ord]').forEach(b => b.addEventListener('click', () => {
+  ord = b.dataset.ord; full = false;
+  document.querySelectorAll('button.opt').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  drawTree();
+}));
+document.querySelector('button[data-mm]').addEventListener('click', e => {
+  full = true;
+  document.querySelectorAll('button.opt').forEach(x => x.setAttribute('aria-pressed', x === e.currentTarget ? 'true' : 'false'));
+  drawTree();
+});
+drawTree();
+
+/* ---- tabuleiro de exemplo ---- */
+const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R';
+const G = { k: '\u265A', q: '\u265B', r: '\u265C', b: '\u265D', n: '\u265E', p: '\u265F\uFE0E' };
+const bd = $('board');
+FEN.split('/').forEach((row, r) => {
+  let f = 0;
+  for (const ch of row) {
+    if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++) { bd.appendChild(sq(r, f++, '')); } }
+    else bd.appendChild(sq(r, f++, ch));
+  }
+});
+function sq(r, f, ch) {
+  const d = document.createElement('div');
+  const white = ch && ch === ch.toUpperCase();
+  d.className = 'sq ' + ((r + f) % 2 === 0 ? 'l' : 'd') + (ch ? (white ? ' w' : ' b') : '');
+  d.textContent = ch ? G[ch.toLowerCase()] : '';
+  return d;
+}
+const arrows = $('arrows');
+arrows.appendChild(el('defs', {})).innerHTML = '<marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d99a1f"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d99a1f" fill-opacity=".55"/></marker>';
+const cc = (file, rank) => [file + 0.5, 7 - rank + 0.5];
+function arrow(from, to, w, op, mk) {
+  const [x1, y1] = cc(from[0], from[1]), [x2, y2] = cc(to[0], to[1]);
+  arrows.appendChild(el('line', { x1, y1, x2, y2, stroke: '#d99a1f', 'stroke-opacity': op, 'stroke-width': w, 'stroke-linecap': 'round', 'marker-end': 'url(#' + mk + ')' }));
+}
+arrow([6, 7], [5, 5], 0.16, 0.95, 'ah');   // g8 -> f6
+arrow([5, 7], [2, 4], 0.09, 0.55, 'ah2');  // f8 -> c5
+arrow([5, 7], [4, 6], 0.09, 0.55, 'ah2');  // f8 -> e7
+
+</script>
+</body>
+</html>

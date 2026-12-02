@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+build/
+dist/
+
+# dados e modelos grandes não vão para o git (usar DVC ou releases)
+data/raw/
+data/processed/
+*.pgn.zst
+*.binpack
+*.nnue
+*.ckpt
+runs/
+logs/
+
+# binários de terceiros
+tools/bin/
+*.exe
+
+# segredos
+.env
+config.yml
+
+# Rust
+target/

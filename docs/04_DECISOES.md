@@ -1,0 +1,76 @@
+# Decisões de projeto
+
+Registro curto de cada decisão, o que foi considerado e por quê. Status: **proposta** (precisa da sua confirmação), **adotada** ou **adiada**.
+
+## D1. Linguagem do núcleo da engine — adotada: Rust desde o início
+
+Você delegou a escolha ("podemos começar em python e ir pra rust, ou rust completo, ou meio a meio, você decide"). Decisão: **meio a meio, com a fronteira no UCI**.
+
+| Parte | Linguagem | Motivo |
+|---|---|---|
+| Tabuleiro, lances, busca, avaliação (`engine/`) | **Rust** | Velocidade é o que converte rede neural em Elo; Rust dá segurança de memória sem GC e é a língua do `bullet` e de várias engines fortes |
+| Treino, dados, diagnóstico, análise, UI, validação | **Python** | Seu domínio, PyTorch, pandas, PySide6; velocidade não é gargalo aqui |
+| Contrato entre os dois | Protocolo **UCI** + arquivos | Cada lado pode ser trocado sem tocar no outro |
+
+Por que não "Python primeiro, Rust depois": reescrever o núcleo na fase 4 duplicaria o trabalho, e o perft em Python (~poucos mil nós/s) tornaria a validação lenta demais. Por que não Rust em tudo: perderia as bibliotecas de ML e de UI, sem ganho.
+
+Medido na Fase 1: perft em Rust a **22,8 milhões de nós/s** (release, ray-walking ingênuo, sem magic bitboards). O oráculo Python continua existindo para conferir o Rust (`tools/crosscheck_perft.py`).
+
+Alternativas descartadas: Python puro (5 a 20 mil nós/s, rede inviável), Python + numba (estilo "C em Python", difícil de depurar), C++ (equivalente ao Rust, mas memória manual).
+
+## D2. Tabuleiro: python-chess ou próprio — adotada
+
+`python-chess` como **oráculo** (testes, leitura de PGN, Syzygy, comparação de perft). Gerador de lances **próprio** para a engine, validado contra o oráculo. Motivo: para aprender, precisamos escrever; para confiar, precisamos de uma referência independente.
+
+## D3. Avaliação: clássica primeiro, NNUE depois — adotada
+
+1. Material + PST + interpolação (fase 2). Dá um adversário e uma linha de base.
+2. NNUE `(768 → H) × 2 → 1` (fase 7). Conselho do próprio autor do `bullet` para iniciantes: começar com 768 → N → 1, só depois aumentar. Arquiteturas completas do Stockfish "frequentemente custam Elo a quem está começando".
+3. Extras só com SPRT a favor: baldes por posição do rei, baldes de saída por quantidade de peças, SCReLU, pareamento.
+
+## D4. Treino: PyTorch próprio ou bullet — proposta
+
+- **PyTorch próprio:** você entende cada linha; combina com sua trilha em IA Aplicada. Gargalo: carregar dados esparsos em Python.
+- **bullet (Rust):** muito mais rápido, padrão do campo. Menos didático.
+
+**Proposta:** escrever o treino em PyTorch primeiro (fase 7, para aprender), e comparar com o bullet na fase 8 usando os mesmos dados. Se o bullet for 5× mais rápido, adota.
+
+## D5. Aprendizado: supervisionado + autojogo, não RL puro — adotada
+
+A pesquisa conclui que RL do zero estilo AlphaZero é inviável numa GPU doméstica (anos de compute estimados). O plano usa:
+1. Posições do Lichess com avaliação do Stockfish já calculada (418 milhões, CC0).
+2. Autojogo da própria engine com busca de nós fixos, para dados novos e específicos.
+3. Experimentos curtos de RL só como estudo, nas últimas fases.
+
+## D6. UI: PySide6 — adotada
+
+PySide6 (licença LGPL) + `chess.svg` + `pyqtgraph`, empacotável com PyInstaller. Alternativa FastAPI + chessground (a biblioteca de tabuleiro do Lichess) fica registrada caso queira acesso por navegador. Tkinter e Streamlit descartados para o produto final.
+
+## D7. Validação: fastchess e SPRT — adotada
+
+`fastchess` (ou `cutechess-cli`) com aberturas de um livro equilibrado, jogos em pares com cores invertidas e SPRT pentanomial. Todo ganho de Elo citado em blogs é tratado como hipótese até ser medido aqui.
+
+## D8. "Aprendizado contínuo" = ciclos discretos — adotada
+
+Sem atualização online. Ciclo: diagnosticar → selecionar dados → treinar candidato → SPRT contra o campeão → promover ou descartar. Ver [02_ARQUITETURA.md](02_ARQUITETURA.md).
+
+## D9. Licença — adiada
+
+Código e redes de outras engines têm licenças diferentes: Leorik (MIT), bullet (MIT), Stockfish e nnue-pytorch (GPL-3.0), Reckless e Viridithas (AGPL-3.0). **Estudar** código de qualquer licença é livre. **Copiar** trechos obriga a respeitar a licença de origem. Decidir a licença do projeto antes de copiar qualquer coisa.
+
+## D10. Perguntas respondidas pelo Larry
+
+1. **GPU:** NVIDIA RTX 3060, 12 GB de VRAM (driver 621.24, CUDA 13.5). Comporta redes NNUE pequenas e médias e treino em lotes grandes. O gargalo passa a ser **gerar dados** (CPU), não treinar.
+2. **Linguagem:** delegada; ver D1.
+3. **Meta:** colocar a engine para jogar contra outras engines e tentar vencê-las. Vira a "escada de adversários" do [ROADMAP.md](../ROADMAP.md) e [05_VALIDACAO.md](05_VALIDACAO.md).
+4. **Nível no xadrez:** joga, nível amador. A UI precisa explicar lances em linguagem simples.
+5. **Aprendizado:** "sempre que der pra pegar as posições, pegue, e a engine deve aprender com o tempo" → decisão D11.
+6. **Originalidade:** "algo meu, diferente do que já existe" → ver [07_ASSINATURA.md](07_ASSINATURA.md) e D12.
+
+## D11. Arquivo de posições (data flywheel) — adotada
+
+Toda posição que a engine encontra é guardada: partidas contra outras engines, autojogo, análises na UI e as posições do Lichess. Cada registro: FEN, hash de Zobrist, origem, resultado da partida, avaliação do oráculo (quando houver) e categoria. O arquivo alimenta o ciclo de D8. Formato: Parquet/Arrow em Python; binário compacto para treino. Dados não vão para o git.
+
+## D12. Posicionamento de originalidade — adotada
+
+AlphaZero e Leela Chess Zero existem, e uma engine radicalmente nova que compita com elas não é um objetivo realista numa GPU doméstica. O "algo seu" é um conjunto de **hipóteses testáveis** (H1 a H3 em [07_ASSINATURA.md](07_ASSINATURA.md)), cada uma medida por ablação com SPRT. Resultado negativo também é resultado. Não afirmamos ineditismo: a pesquisa não encontrou as combinações, o que não prova que não existam.
