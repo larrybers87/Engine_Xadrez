@@ -157,6 +157,11 @@ impl MoveList {
     }
 
     #[inline]
+    pub fn as_mut_slice(&mut self) -> &mut [Move] {
+        &mut self.moves[..self.len]
+    }
+
+    #[inline]
     pub fn as_slice(&self) -> &[Move] {
         &self.moves[..self.len]
     }

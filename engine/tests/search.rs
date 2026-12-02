@@ -3,20 +3,56 @@
 mod common;
 
 use common::{espelhar, posicoes_aleatorias, CANONICAS};
-use xadrez::search::{minimax, search, MATE};
+use xadrez::search::{minimax, minimax_opts, search, search_opts, MATE};
 use xadrez::{perft, Board};
 
 fn board(fen: &str) -> Board {
     Board::from_fen(fen).unwrap()
 }
 
-#[test]
-fn alpha_beta_igual_ao_minimax_em_50_posicoes() {
+fn variadas() -> Vec<String> {
     let mut fens: Vec<String> = CANONICAS.iter().map(|s| s.to_string()).collect();
     fens.extend(posicoes_aleatorias(60, 21));
     assert!(fens.len() >= 50);
-    for fen in &fens {
+    fens
+}
+
+#[test]
+fn alpha_beta_igual_ao_minimax_sem_quiescencia_profundidades_1_a_3() {
+    for fen in &variadas() {
         for depth in 1..=3 {
+            let mut b = board(fen);
+            let esperado = minimax_opts(&mut b, depth, false);
+            let r = search_opts(&mut b, depth, false);
+            assert_eq!(r.score, esperado, "{fen} profundidade {depth}");
+        }
+    }
+}
+
+/// Com quiescência, o minimax de referência (sem poda, sem stand pat que corte) é fatorial
+/// em posições cheias de capturas. Por isso este teste usa só posições com poucas peças.
+#[test]
+fn alpha_beta_igual_ao_minimax_com_quiescencia_em_posicoes_esparsas() {
+    let pecas = |fen: &str| {
+        fen.split(' ')
+            .next()
+            .unwrap()
+            .chars()
+            .filter(|c| c.is_alphabetic())
+            .count()
+    };
+    let esparsas: Vec<String> = posicoes_aleatorias(1500, 33)
+        .into_iter()
+        .filter(|f| pecas(f) <= 9)
+        .take(50)
+        .collect();
+    assert!(
+        esparsas.len() >= 50,
+        "só {} posições esparsas",
+        esparsas.len()
+    );
+    for fen in &esparsas {
+        for depth in 1..=2 {
             let mut b = board(fen);
             let esperado = minimax(&mut b, depth);
             let r = search(&mut b, depth);
@@ -31,10 +67,10 @@ fn melhor_lance_tem_o_valor_devolvido() {
     for fen in posicoes_aleatorias(20, 5) {
         for depth in 1..=3 {
             let mut b = board(&fen);
-            let r = search(&mut b, depth);
+            let r = search_opts(&mut b, depth, false);
             let m = r.best.expect("há lances legais");
             let undo = b.make_move(m);
-            let valor = -minimax(&mut b, depth - 1);
+            let valor = -minimax_opts(&mut b, depth - 1, false);
             b.unmake_move(m, undo);
             // Distância de mate: vista da raiz, o filho está um ply mais longe.
             let esperado = if valor.abs() > MATE - 100 {
@@ -50,7 +86,8 @@ fn melhor_lance_tem_o_valor_devolvido() {
 #[test]
 fn poda_visita_menos_nos_que_a_arvore_inteira() {
     let mut b = board(CANONICAS[1]); // Kiwipete
-    let r = search(&mut b, 3);
+                                     // Sem quiescência: a árvore inteira de profundidade 3 é exatamente a soma dos perft.
+    let r = search_opts(&mut b, 3, false);
     let arvore: u64 = (1..=3).map(|d| perft(&mut b, d)).sum();
     assert!(
         r.nodes < arvore,
@@ -62,15 +99,16 @@ fn poda_visita_menos_nos_que_a_arvore_inteira() {
 
 #[test]
 fn mate_em_1_e_encontrado() {
-    let r = search(&mut board("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"), 2);
+    // Com quiescência o mate em 1 já aparece na profundidade 1: em xeque ela busca as evasões.
+    let r = search(&mut board("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"), 1);
     assert_eq!(r.score, MATE - 1);
     assert_eq!(r.best.unwrap().to_uci(), "a1a8");
-    let r = search(&mut board("7k/8/6K1/8/8/8/8/R7 w - - 0 1"), 2);
+    let r = search(&mut board("7k/8/6K1/8/8/8/8/R7 w - - 0 1"), 1);
     assert_eq!(r.score, MATE - 1);
     // O mesmo mate com as cores trocadas: as pretas é que dão mate.
     let r = search(
         &mut board(&espelhar("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1")),
-        2,
+        1,
     );
     assert_eq!(r.score, MATE - 1);
     assert_eq!(r.best.unwrap().to_uci(), "a8a1");
@@ -87,10 +125,16 @@ const MATES_EM_2: [&str; 4] = [
 #[test]
 fn mate_em_2_e_encontrado() {
     for fen in MATES_EM_2 {
-        let r = search(&mut board(fen), 4);
+        // Lance, resposta, lance-mate: 3 plies; a quiescência vê o mate no último.
+        let r = search(&mut board(fen), 3);
         assert_eq!(r.score, MATE - 3, "{fen}");
-        // Com profundidade 3 não dá para ver o mate: o 4º ply é o do mate.
-        let raso = search(&mut board(fen), 3);
+        // Sem quiescência o mate só aparece um ply mais fundo.
+        assert_eq!(
+            search_opts(&mut board(fen), 4, false).score,
+            MATE - 3,
+            "{fen}"
+        );
+        let raso = search(&mut board(fen), 2);
         assert!(raso.score < MATE - 100, "{fen}: mate visto cedo demais");
     }
 }
@@ -115,4 +159,43 @@ fn busca_e_deterministica_e_nao_altera_o_tabuleiro() {
     assert_eq!((b.to_fen(), b.hash), antes);
     let c = search(&mut b, 3);
     assert_eq!((a.score, a.nodes, a.best), (c.score, c.nodes, c.best));
+}
+
+#[test]
+fn quiescencia_nao_troca_dama_por_peao_no_horizonte() {
+    // O peão de d5 está defendido por c6. Em profundidade 1, sem quiescência, Dxd5 parece
+    // ganhar um peão porque a busca para antes da recaptura cxd5.
+    let mut b = board("4k3/8/2p5/3p4/8/8/8/3QK3 w - - 0 1");
+    let r = search(&mut b, 1);
+    assert_ne!(
+        r.best.unwrap().to_uci(),
+        "d1d5",
+        "a dama foi dada por um peão"
+    );
+    assert!(r.score > 600, "dama contra dois peões: {}", r.score);
+}
+
+#[test]
+fn quiescencia_ainda_captura_peao_indefeso() {
+    let mut b = board("4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1");
+    assert_eq!(search(&mut b, 1).best.unwrap().to_uci(), "d1d5");
+}
+
+#[test]
+fn quiescencia_enxerga_a_recaptura_longa() {
+    // Torre toma o cavalo defendido por peão: perde a troca (R por N), mesmo no horizonte.
+    let mut b = board("4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1");
+    let r = search(&mut b, 1);
+    assert_ne!(r.best.unwrap().to_uci(), "d1d5");
+}
+
+#[test]
+fn quiescencia_com_xeque_nao_trava() {
+    // Muitas peças em xeque e capturas: a busca termina e é determinística.
+    for fen in posicoes_aleatorias(30, 99) {
+        let mut b = board(&fen);
+        let a = search(&mut b, 2);
+        let c = search(&mut b, 2);
+        assert_eq!((a.score, a.nodes), (c.score, c.nodes), "{fen}");
+    }
 }
