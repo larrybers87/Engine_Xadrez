@@ -44,7 +44,7 @@ pub struct GameReport {
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next(&mut self) -> u64 {
+    pub fn next_u64(&mut self) -> u64 {
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
         self.0 ^= self.0 >> 27;
@@ -95,7 +95,7 @@ pub fn play_vs_random_with(
                 }
             }
         } else {
-            legal.as_slice()[(rng.next() % legal.len() as u64) as usize]
+            legal.as_slice()[(rng.next_u64() % legal.len() as u64) as usize]
         };
         moves.push(m.to_uci());
         game.play(m);
