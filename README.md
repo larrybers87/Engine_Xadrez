@@ -33,7 +33,7 @@ Fases 0 e 1 prontas. O núcleo em **Rust** (`engine/`) gera lances legais e pass
 - Estatística de matches: Elo com IC, LOS, SPRT (`validation/stats.py`).
 - Testes que conferem os valores de perft de referência com python-chess.
 
-A busca, a avaliação, o UCI, a UI e o treino da rede ainda **não existem**. Próximo passo: Fase 2. Ver [ROADMAP.md](ROADMAP.md).
+Fase 2 quase pronta: avaliação clássica, alpha-beta com quiescência, aprofundamento iterativo e partida no terminal (`cargo run --release -- play-random 100 20000`: 100 vitórias de 100 contra um jogador aleatório). O UCI, a UI e o treino da rede ainda **não existem**, e a força em Elo não foi medida. Ver [ROADMAP.md](ROADMAP.md).
 
 ## Instalação (Windows + Anaconda)
 

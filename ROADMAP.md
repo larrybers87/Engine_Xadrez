@@ -23,7 +23,9 @@ Legenda: ☑ feito · ☐ a fazer
 **Aprende:** representação de tabuleiro, roque, en passant, promoção, cravadas.
 **Dica:** escreva o perft **divide** desde o início. Ele aponta o lance que quebra.
 
-## Fase 2. Busca e avaliação clássica (esforço M)
+## Fase 2. Busca e avaliação clássica (esforço M) ☑ (quase)
+
+**Status (02/12/2026):** feito em Rust (`engine/src/{eval,search,game,play}.rs`): avaliação material + PST com interpolação, negamax com alpha-beta, quiescência, ordenação MVV-LVA, aprofundamento iterativo com limite de nós, repetição, regra dos 50 lances e material insuficiente na busca, e partida completa no terminal (`xadrez play-random`). **Medido:** 100 de 100 vitórias e 0 lances ilegais contra jogador aleatório (3 conjuntos de sementes); mate em 1 e em 2 achados; Kiwipete a profundidade 5 em 0,5 s (ver `docs/medicoes/`). **Falta para fechar:** testar **mate em 3** (critério abaixo) com posições verificadas por solver independente; a força em Elo **não foi medida** (precisa de UCI e fastchess, Fase 3).
 
 **Entrega:** negamax com alpha-beta, aprofundamento iterativo, quiescência, avaliação por material + PST + interpolação. Joga uma partida inteira sozinha, no terminal.
 **Pronto quando:** resolve mate em 2 e em 3 de problemas padrão e vence um jogador aleatório em 100 de 100 partidas.
