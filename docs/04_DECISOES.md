@@ -88,3 +88,9 @@ O canal `defaults` do conda não oferece mais Python 3.12 (só versões novas) e
 **Formato.** Web local (FastAPI e uma página, com chessground do Lichess), acessível também do celular na mesma rede. O PySide6 da D6 fica para jogar e analisar (Fase 6).
 
 **Por que é proposta.** Muda a D6 (UI só em PySide6). Precisa da sua confirmação. Nada do painel é implementado agora; só o esquema de eventos é definido. Não há o que mostrar antes de existir uma busca que jogue (Fase 3: primeiro autojogo; Fase 7 em diante: treino e SPRT).
+
+## D15. Avaliação clássica inicial: Simplified Evaluation Function — adotada (provisória)
+
+Material (P 100, N 320, B 330, R 500, Q 900) mais tabelas de peça-casa da "Simplified Evaluation Function" de Tomasz Michniewski, Chess Programming Wiki (https://www.chessprogramming.org/Simplified_Evaluation_Function). Em vez da troca binária de tabela do rei, usamos interpolação meio-jogo/final pela fase de material (N=1, B=1, R=2, Q=4; 24 = posição inicial). Implementação em `engine/src/eval.rs`.
+
+**Origem e confiança (regra 5 do CLAUDE.md).** Os números foram digitados de memória, **não conferidos linha a linha com a página**. Antes de tratá-los como fiéis à fonte, conferir. A licença do texto do wiki não foi verificada; são tabelas numéricas curtas, usadas só como ponto de partida didático. Elo desta avaliação: **não medido**; a estimativa da escada (E1) é só hipótese até o SPRT. Serão substituídos por valores ajustados por medição.
