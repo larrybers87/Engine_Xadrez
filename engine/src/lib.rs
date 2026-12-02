@@ -11,6 +11,7 @@ pub mod perft;
 pub mod play;
 pub mod san;
 pub mod search;
+pub mod selfplay;
 pub mod types;
 pub mod uci;
 pub mod zobrist;

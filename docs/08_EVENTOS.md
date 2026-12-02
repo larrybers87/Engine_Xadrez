@@ -1,6 +1,6 @@
 # Esquema de eventos (`runs/<id>/events.jsonl`)
 
-Contrato entre quem **produz** dados (engine, autojogo, treino, SPRT) e quem **mostra** (o Observatório, D14, ainda não implementado). Status: **rascunho**, vira definitivo junto com a D14.
+Contrato entre quem **produz** dados (engine, autojogo, treino, SPRT) e quem **mostra** (o Observatório, D14, ainda não implementado). Status: **v1**, em uso pelo `xadrez selfplay` (D14 adotada). Compatível para a frente: campos novos só se acrescentam.
 
 ## Regras
 
@@ -29,10 +29,10 @@ Contrato entre quem **produz** dados (engine, autojogo, treino, SPRT) e quem **m
 `game` (id da partida), `white`, `black` (nomes/versões), `start_fen`, `tc` (objeto: `nodes` ou `movetime_ms` ou `base_ms`+`inc_ms`), `opening` (opcional).
 
 ### `move`
-`game`, `ply` (1 = primeiro lance das brancas), `uci` (ex.: `e2e4`), `fen_after`, `cp` (do ponto de vista de quem jogou), `depth`, `nodes`, `time_ms`, `pv` (lista de lances UCI, opcional), `class` (opcional: `best`, `excellent`, `good`, `inaccuracy`, `mistake`, `blunder`), `multipv` (opcional: lista de `{uci, cp}`).
+`game`, `ply` (1 = primeiro lance das brancas), `uci` (ex.: `e2e4`), `fen_after`, `source` (`"engine"` ou `"random"`: lances sorteados da abertura não têm busca), `time_ms`. Só quando `source` é `engine`: `cp` (do ponto de vista de quem jogou; ausente se o valor é mate), `mate` (opcional: lances até o mate, positivo se quem joga dá o mate, negativo se sofre), `depth`, `nodes`, `pv` (lista de lances UCI). Opcionais: `class` (`best`, `excellent`, `good`, `inaccuracy`, `mistake`, `blunder`), `multipv` (lista de `{uci, cp}`).
 
 ### `game_end`
-`game`, `result` (`"1-0"`, `"0-1"`, `"1/2-1/2"`), `reason` (`"mate"`, `"stalemate"`, `"repetition"`, `"fifty"`, `"material"`, `"adjudication"`, `"timeout"`, `"illegal"`), `plies`.
+`game`, `result` (`"1-0"`, `"0-1"`, `"1/2-1/2"`), `reason` (`"mate"`, `"stalemate"`, `"repetition"`, `"fifty"`, `"material"`, `"max_plies"`, `"adjudication"`, `"timeout"`, `"illegal"`), `plies`.
 
 ### `train_metric`
 `epoch` (int), `step` (int, opcional), `split` (`"train"` ou `"val"`), `loss` (float), `lr` (opcional), `samples` (int, opcional).
@@ -50,7 +50,7 @@ Erro da rede por categoria (dado da H1). `cycle` (int), `category` (ex.: `"final
 Elo medido de uma versão. `version`, `opponent` (ou `"pool"`), `elo`, `ci_low`, `ci_high`, `games`, `anchor` (de onde vem a escala, ex.: `"Stockfish UCI_Elo 1800"`). Lembrete: só vale o que o nosso gauntlet mediu.
 
 ### `counters`
-Amostra periódica. `nps` (nós/s), `positions` (no arquivo de posições, D11), `games` (total), `wins`, `draws`, `losses`.
+Amostra periódica. `nps` (nós/s), `positions` (no arquivo de posições, D11; no autojogo, lances registrados até aqui), `games` (total), `wins`, `draws`, `losses`. No autojogo (engine contra ela mesma) os três são do ponto de vista das **brancas**.
 
 ## Exemplo
 

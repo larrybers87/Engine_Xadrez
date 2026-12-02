@@ -7,6 +7,10 @@
 //!   xadrez play-random <partidas> <nós> [semente]
 //!                                          engine contra jogador aleatório (cores alternadas);
 //!                                          com 1 partida, mostra o tabuleiro a cada lance
+//!   xadrez selfplay <partidas> <nós> [semente] [--out PASTA] [--run-id ID]
+//!                   [--random-plies N] [--max-plies N]
+//!                                          engine contra ela mesma; grava games.pgn e
+//!                                          events.jsonl em PASTA/ID (padrão: runs/<data>-selfplay)
 //!
 //! Sem FEN, usa a posição inicial. Sem argumentos, fala o protocolo UCI (é como GUIs e o
 //! fastchess usam a engine).
@@ -15,6 +19,7 @@ use std::io::{self, BufRead, Write};
 use std::time::Instant;
 use xadrez::play::{play_vs_random_with, Outcome, PlayConfig};
 use xadrez::search::{search, Limits};
+use xadrez::selfplay::{self, SelfplayConfig};
 use xadrez::{perft, perft_divide, Board, Color, Game, START_FEN};
 
 fn usage() -> ! {
@@ -105,6 +110,74 @@ fn main() {
                 secs,
                 r.nodes as f64 / secs.max(1e-9) / 1e6
             );
+        }
+        "selfplay" => {
+            let nodes: u64 = args
+                .get(2)
+                .and_then(|s| s.parse().ok())
+                .unwrap_or_else(|| usage());
+            // Argumentos: o 3º posicional é a semente; o resto são opções `--nome valor`.
+            let mut seed = 1u64;
+            let (mut out, mut run_id) = (String::from("runs"), None::<String>);
+            let (mut random_plies, mut max_plies) = (6u32, 400usize);
+            let mut i = 3;
+            while i < args.len() {
+                let value = args.get(i + 1);
+                match (args[i].as_str(), value) {
+                    ("--out", Some(v)) => out = v.clone(),
+                    ("--run-id", Some(v)) => run_id = Some(v.clone()),
+                    ("--random-plies", Some(v)) => {
+                        random_plies = v.parse().unwrap_or_else(|_| usage())
+                    }
+                    ("--max-plies", Some(v)) => max_plies = v.parse().unwrap_or_else(|_| usage()),
+                    (n, _) if i == 3 && !n.starts_with("--") => {
+                        seed = n.parse().unwrap_or_else(|_| usage());
+                        i += 1;
+                        continue;
+                    }
+                    _ => usage(),
+                }
+                i += 2;
+            }
+            // Hash do commit para reproduzir a corrida (regra 7 do CLAUDE.md); sem git, "unknown".
+            let commit = std::process::Command::new("git")
+                .args(["rev-parse", "--short", "HEAD"])
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .unwrap_or_else(|| "unknown".to_string());
+            let run_id = run_id.unwrap_or_else(selfplay::default_run_id);
+            let config = SelfplayConfig {
+                games: depth,
+                limits: Limits {
+                    max_depth: 8,
+                    max_nodes: nodes,
+                },
+                seed,
+                random_plies,
+                max_plies,
+                out_dir: out.into(),
+                run_id,
+                commit,
+            };
+            let t = Instant::now();
+            match selfplay::run(&config) {
+                Ok(r) => println!(
+                    "{} partidas em {:.1}s: {} vitórias das brancas, {} das pretas, {} empates
+saída: {}",
+                    r.games,
+                    t.elapsed().as_secs_f64(),
+                    r.white_wins,
+                    r.black_wins,
+                    r.draws,
+                    config.out_dir.join(&config.run_id).display()
+                ),
+                Err(e) => {
+                    eprintln!("erro ao gravar a corrida: {e}");
+                    std::process::exit(1);
+                }
+            }
         }
         "play-random" => {
             let nodes: u64 = args
