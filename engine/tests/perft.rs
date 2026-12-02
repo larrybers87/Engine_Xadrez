@@ -226,3 +226,36 @@ fn fen_legitima_continua_aceita() {
         assert!(Board::from_fen(fen).is_ok(), "deveria aceitar: {fen}");
     }
 }
+
+#[test]
+fn hash_ignora_en_passant_sem_captura_possivel() {
+    // Depois de 1.e4 nenhum peão preto ataca e3: a casa ep é inútil e não pode mudar o hash.
+    let com_ep = Board::from_fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1").unwrap();
+    let sem_ep = Board::from_fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1").unwrap();
+    assert_eq!(com_ep.hash, sem_ep.hash);
+
+    // O hash incremental (lance e2e4 jogado) precisa concordar com o das FEN.
+    let mut jogado = Board::startpos();
+    let m = jogado.parse_uci("e2e4").unwrap();
+    jogado.make_move(m);
+    assert_eq!(jogado.hash, sem_ep.hash);
+    assert_eq!(jogado.hash, jogado.compute_hash());
+}
+
+#[test]
+fn hash_inclui_en_passant_com_captura_possivel() {
+    // Peão preto em d4 pode capturar em e3: aqui a casa ep muda a posição (e o hash).
+    let base = "rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq";
+    let com_ep = Board::from_fen(&format!("{base} e3 0 3")).unwrap();
+    let sem_ep = Board::from_fen(&format!("{base} - 0 3")).unwrap();
+    assert_ne!(com_ep.hash, sem_ep.hash);
+
+    // Jogar o lance que cria a casa ep dá o mesmo hash da FEN, e desfazer restaura.
+    let mut b = Board::from_fen("rnbqkbnr/ppp1pppp/8/8/3p4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 3").unwrap();
+    let antes = b.hash;
+    let m = b.parse_uci("e2e4").unwrap();
+    let undo = b.make_move(m);
+    assert_eq!(b.hash, com_ep.hash);
+    b.unmake_move(m, undo);
+    assert_eq!(b.hash, antes);
+}

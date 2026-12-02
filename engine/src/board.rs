@@ -112,9 +112,22 @@ impl Board {
         }
         h ^= ZOBRIST.castling[self.castling as usize];
         if let Some(e) = self.ep {
-            h ^= ZOBRIST.ep_file[(e % 8) as usize];
+            if self.ep_capturable(e, self.side) {
+                h ^= ZOBRIST.ep_file[(e % 8) as usize];
+            }
         }
         h
+    }
+
+    /// Algum peão de `side` ataca a casa de en passant `ep`?
+    ///
+    /// Só nesse caso a casa ep muda o conjunto de lances, então só nesse caso ela entra
+    /// no hash (regra da FIDE para repetição, e o que o Stockfish faz). Sem isso, duas
+    /// posições idênticas teriam hashes diferentes e a repetição passaria despercebida.
+    /// Conta o ataque pseudo-legal: se a captura deixaria o rei em xeque, o hash ainda a inclui.
+    #[inline]
+    fn ep_capturable(&self, ep: u8, side: Color) -> bool {
+        pawn_attacks(side.flip(), ep) & self.pieces[side.idx()][PieceType::Pawn.idx()] != 0
     }
 
     /// Lê uma FEN completa (6 campos) e rejeita posições que o gerador de lances não suporta.
@@ -352,8 +365,11 @@ impl Board {
             hash: self.hash,
         };
 
+        // Os peões ainda não se mexeram, então a condição vale para o `ep` antigo.
         if let Some(e) = self.ep {
-            self.hash ^= ZOBRIST.ep_file[(e % 8) as usize];
+            if self.ep_capturable(e, us) {
+                self.hash ^= ZOBRIST.ep_file[(e % 8) as usize];
+            }
         }
         self.ep = None;
 
@@ -387,7 +403,9 @@ impl Board {
         if piece.kind == PieceType::Pawn && from.abs_diff(to) == 16 {
             let e = (from + to) / 2;
             self.ep = Some(e);
-            self.hash ^= ZOBRIST.ep_file[(e % 8) as usize];
+            if self.ep_capturable(e, us.flip()) {
+                self.hash ^= ZOBRIST.ep_file[(e % 8) as usize];
+            }
         }
 
         // Direitos de roque.
