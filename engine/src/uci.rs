@@ -203,6 +203,7 @@ struct Uci {
     searching: Option<Searching>,
     hash_mb: u32,
     threads: u32,
+    overhead_ms: u64,
 }
 
 impl Uci {
@@ -245,7 +246,15 @@ impl Uci {
         };
         let game = self.position.to_game();
         let white = game.side() == crate::types::Color::White;
-        let allot = time_allotted(&params, white);
+        // `go movetime X` é um teto firme para quem mede o relógio (fastchess): descontamos a
+        // folga de comunicação. Com relógio (wtime/btime) a folga já está em `time_allotted`.
+        let allot = time_allotted(&params, white).map(|ms| {
+            if params.movetime.is_some() {
+                ms.saturating_sub(self.overhead_ms).max(1)
+            } else {
+                ms
+            }
+        });
         let no_limit = params.depth.is_none() && params.nodes.is_none() && allot.is_none();
         let started = Instant::now();
         let stop = Arc::new(AtomicBool::new(false));
@@ -295,6 +304,10 @@ impl Uci {
                 Some(v) => self.threads = v.clamp(1, 1),
                 None => self.info_string("valor inválido para a opção"),
             },
+            "move overhead" => match value.as_deref().and_then(|v| v.parse::<u64>().ok()) {
+                Some(v) => self.overhead_ms = v.min(5000),
+                None => self.info_string("valor inválido para a opção"),
+            },
             _ => self.info_string(&format!("opção desconhecida ignorada: {name}")),
         }
     }
@@ -314,6 +327,10 @@ impl Uci {
                 say(
                     &self.out,
                     "option name Threads type spin default 1 min 1 max 1",
+                );
+                say(
+                    &self.out,
+                    "option name Move Overhead type spin default 10 min 0 max 5000",
                 );
                 say(&self.out, "uciok");
             }
@@ -354,6 +371,7 @@ pub fn run(mut input: impl BufRead, output: Box<dyn Write + Send>) {
         searching: None,
         hash_mb: 16,
         threads: 1,
+        overhead_ms: 10,
     };
     let mut buf = Vec::new();
     loop {

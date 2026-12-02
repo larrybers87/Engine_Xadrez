@@ -225,6 +225,32 @@ fn go_nodes_respeita_o_limite() {
 }
 
 #[test]
+fn move_overhead_e_descontado_do_movetime() {
+    let mut e = Engine::start();
+    e.send("uci");
+    let linhas = e.read_until("uciok", S);
+    assert!(
+        linhas
+            .iter()
+            .any(|x| x.starts_with("option name Move Overhead type spin")),
+        "{linhas:?}"
+    );
+    e.send("setoption name Move Overhead value 100");
+    e.send("position startpos");
+    let t = Instant::now();
+    e.send("go movetime 200");
+    let (lance, _) = e.bestmove(S);
+    assert!(e_legal(INICIAL, &lance));
+    // Busca por ~100 ms (200 menos 100 de folga): bem antes dos 200 ms pedidos.
+    assert!(
+        t.elapsed() < Duration::from_millis(170),
+        "levou {:?}",
+        t.elapsed()
+    );
+    e.quit();
+}
+
+#[test]
 fn go_movetime_volta_a_tempo() {
     let mut e = Engine::start();
     e.send("position startpos");
