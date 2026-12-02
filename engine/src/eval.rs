@@ -7,10 +7,12 @@
 //! Valores das peças e tabelas de peça-casa: "Simplified Evaluation Function" de Tomasz
 //! Michniewski, publicada na Chess Programming Wiki
 //! (<https://www.chessprogramming.org/Simplified_Evaluation_Function>). São números curtos
-//! de domínio público de fato, usados como ponto de partida didático; foram digitados a
-//! partir da memória e **não conferidos linha a linha com a página** (ver docs/04_DECISOES.md,
-//! D15). A licença do texto do wiki não foi verificada. Quando a nossa avaliação for ajustada
-//! por medição (SPRT), estes valores serão substituídos.
+//! usados como ponto de partida didático. Conferidos número a número com a página em
+//! 02/12/2026 (7 tabelas e valores de material, sem divergência; ver D15). O wiki declara
+//! licença CC BY-SA 3.0 (autoria listada: Gerd Isenberg; método de Michniewski); as tabelas
+//! são dados numéricos curtos e a origem fica registrada aqui. A página usa rei = 20000 e
+//! troca a tabela do rei por regra binária; aqui o rei vale 0 e há interpolação (decisão
+//! nossa). Quando a avaliação for ajustada por medição (SPRT), estes valores serão trocados.
 //!
 //! # Interpolação
 //! A página original troca a tabela do rei por um "final de jogo" com uma regra binária.
