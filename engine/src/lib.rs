@@ -8,6 +8,7 @@ pub mod eval;
 pub mod game;
 pub mod movegen;
 pub mod perft;
+pub mod search;
 pub mod types;
 pub mod zobrist;
 
