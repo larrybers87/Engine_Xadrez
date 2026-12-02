@@ -147,7 +147,7 @@ IC95(s)  = s ± 1,96 · EP    →  converte-se cada ponta em Elo
 
 No exemplo: **+34,9 Elo, IC95 de +16,8 a +53,0** (cerca de ±18). Com 4.000 jogos o intervalo cai para cerca de ±9, porque o erro cresce com 1/√N.
 
-Com aberturas espelhadas (cada abertura jogada nas duas cores), os dois jogos do par são correlacionados e esta conta superestima o erro. O fastchess usa o modelo pentanomial, que é mais preciso. Nosso `validation/stats.py` implementa só a versão trinomial, para entender e conferir.
+Com aberturas espelhadas (cada abertura jogada nas duas cores), os dois jogos do par não são independentes, e esta conta erra a variância (ver 5.5). O fastchess usa o modelo pentanomial. Nosso `validation/stats.py` implementa os dois: o trinomial para entender a conta, o pentanomial para os testes de verdade.
 
 ### 5.3 LOS
 
@@ -174,6 +174,34 @@ senão     → continua jogando
 **Exemplo.** V = 400, E = 300, D = 300, H0: 0 Elo, H1: +5 Elo. s0 = 0,5; s1 = 0,50719; s = 0,55; var_jogo = 0,1725: LLR = 0,00719 · 0,09281 / (2 · 0,0001725) = **1,935**. Está entre −2,944 e +2,944, então **continua**. Com o mesmo perfil de resultados, o LLR cresce proporcional ao número de jogos e cruza 2,944 perto de 1.520 jogos.
 
 **Regra de ouro:** não olhe o intervalo a cada 100 jogos e pare quando gostar. O SPRT é o único procedimento que permite acompanhar durante o teste sem inflar o erro.
+
+### 5.5 Modelo pentanomial (pares de jogos com cores trocadas)
+
+Cada abertura é jogada duas vezes, trocando as cores. O **par** é a amostra, não o jogo, porque os dois jogos compartilham a abertura. Se a abertura favorece as brancas, o par tende a se compensar (A ganha com brancas e perde com pretas), e a variância por par fica menor do que a trinomial supõe. Pontos de A no par: 0, 0,5, 1, 1,5 ou 2, normalizados para x = 0, 0,25, 0,5, 0,75, 1:
+
+```
+categoria   LL    LD     DD ou WL   WD     WW
+x           0     0,25   0,5        0,75   1
+```
+
+```
+s    = Σ p_i · x_i                  p_i = contagem_i / N_pares
+var  = Σ p_i · x_i² − s²            variância de UM par
+EP   = sqrt( var / N_pares )
+LLR  = N_pares · (s1 − s0) · (2s − s0 − s1) / (2 · var)     (limites A e B iguais aos do 5.4)
+```
+
+**Exemplo.** 100 pares: LL = 5, LD = 15, DD/WL = 40, WD = 25, WW = 15 (200 jogos).
+
+```
+s     = (0·5 + 0,25·15 + 0,5·40 + 0,75·25 + 1·15) / 100 = 0,575
+E[x²] = (0,0625·15 + 0,25·40 + 0,5625·25 + 1·15) / 100  = 0,40
+var   = 0,40 − 0,575² = 0,069375        EP = sqrt(0,069375 / 100) = 0,02634
+Elo   = 400 · log10(0,575 / 0,425) = +52,5      IC95: +16,3 a +89,9
+LLR   (H0: 0, H1: +5; s0 = 0,5, s1 = 0,50719) = 100 · 0,00719 · 0,14281 / (2 · 0,069375) = 0,7405  → continua
+```
+
+Com o mesmo perfil e 6x mais pares (600 pares), o LLR vira 4,44 e cruza +2,944: H1. Se o par fosse uma conta de dois jogos independentes, o IC sairia diferente: a diferença entre as duas contas é a correlação dentro do par, que pode ir nos dois sentidos (com LL e WW em excesso, o trinomial subestima o erro). Por isso a regra do projeto é usar o pentanomial sempre que houver pares.
 
 ## 6. Referência: PUCT (só para entender o AlphaZero)
 

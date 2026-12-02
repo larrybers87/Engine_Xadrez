@@ -1,6 +1,7 @@
 """Estatística de partidas entre engines: Elo, intervalo de confiança, LOS e SPRT.
 
-Implementa o modelo trinomial (vitória/empate/derrota). Para testes reais com
+Implementa o modelo trinomial (vitória/empate/derrota) e o pentanomial (pares de
+jogos com cores trocadas). Para testes reais com
 aberturas espelhadas, prefira o modelo pentanomial que o fastchess já calcula;
 este módulo serve para entender a conta e conferir resultados.
 
@@ -80,6 +81,83 @@ def sprt_decision(
     """Retorna "H1" (ganho confirmado), "H0" (sem ganho) ou "continue"."""
     lower, upper = sprt_bounds(alpha, beta)
     llr = sprt_llr(result, elo0, elo1)
+    if llr > upper:
+        return "H1"
+    if llr < lower:
+        return "H0"
+    return "continue"
+
+
+# --- Modelo pentanomial -------------------------------------------------------------
+# Cada abertura é jogada duas vezes, com as cores trocadas. O par é a unidade
+# estatística: os dois jogos compartilham a abertura e não são independentes, então
+# tratar cada jogo como amostra (trinomial) erra a variância. O par tem 5 resultados,
+# pela soma dos pontos dos dois jogos (do ponto de vista da engine A):
+#   0 = LL (0 pt)   1 = LD (0,5)   2 = DD ou WL (1)   3 = WD (1,5)   4 = WW (2)
+# DD e WL valem o mesmo e ficam juntos, como no fastchess.
+
+
+def pair_category(score_game1: float, score_game2: float) -> int:
+    """Índice 0..4 do par, dados os pontos (0, 0,5 ou 1) de A em cada jogo."""
+    return round((score_game1 + score_game2) * 2)
+
+
+@dataclass(frozen=True)
+class PentaResult:
+    ll: int
+    ld: int
+    dd_wl: int
+    wd: int
+    ww: int
+
+    @property
+    def counts(self) -> tuple[int, int, int, int, int]:
+        return (self.ll, self.ld, self.dd_wl, self.wd, self.ww)
+
+    @property
+    def pairs(self) -> int:
+        return sum(self.counts)
+
+    @property
+    def games(self) -> int:
+        return 2 * self.pairs
+
+    @property
+    def score(self) -> float:
+        """Score médio por jogo (0 a 1): média da pontuação normalizada dos pares."""
+        return sum(c * i / 4 for i, c in enumerate(self.counts)) / self.pairs
+
+    @property
+    def score_variance(self) -> float:
+        """Variância da pontuação normalizada (0, .25, .5, .75, 1) de UM PAR."""
+        ex2 = sum(c * (i / 4) ** 2 for i, c in enumerate(self.counts)) / self.pairs
+        return ex2 - self.score**2
+
+
+def elo_with_ci_penta(result: PentaResult, z: float = 1.96) -> tuple[float, float, float]:
+    """(elo, inferior, superior), IC ~95%. O erro padrão usa os pares como amostras."""
+    s = result.score
+    se = math.sqrt(result.score_variance / result.pairs)
+    low = elo_from_score(max(1e-9, s - z * se))
+    high = elo_from_score(min(1 - 1e-9, s + z * se))
+    return elo_from_score(s), low, high
+
+
+def sprt_llr_penta(result: PentaResult, elo0: float, elo1: float) -> float:
+    """LLR aproximado (normal) com a variância por par; mesmos limites do trinomial."""
+    var = result.score_variance
+    if var <= 0:
+        return 0.0
+    s0, s1 = score_from_elo(elo0), score_from_elo(elo1)
+    return result.pairs * (s1 - s0) * (2 * result.score - s0 - s1) / (2 * var)
+
+
+def sprt_decision_penta(
+    result: PentaResult, elo0: float, elo1: float, alpha: float = 0.05, beta: float = 0.05
+) -> str:
+    """Retorna "H1", "H0" ou "continue", como `sprt_decision`, mas pentanomial."""
+    lower, upper = sprt_bounds(alpha, beta)
+    llr = sprt_llr_penta(result, elo0, elo1)
     if llr > upper:
         return "H1"
     if llr < lower:

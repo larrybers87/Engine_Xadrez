@@ -83,3 +83,75 @@ def test_alpha_beta_leaf_counts():
     assert 35**6 == 1_838_265_625
     assert 2 * 35**3 - 1 == 85_749
     assert math.isclose(35**6 / (2 * 35**3 - 1), 21_437, rel_tol=1e-3)
+
+
+# --- Pentanomial (pares de jogos com cores trocadas) --------------------------------
+# Exemplo à mão (docs/03_MATEMATICA.md, 5.5): LL=5, LD=15, DD/WL=40, WD=25, WW=15 (N=100 pares)
+#   s     = (0*5 + .25*15 + .5*40 + .75*25 + 1*15)/100 = 0,575
+#   E[x²] = (.0625*15 + .25*40 + .5625*25 + 15)/100    = 0,40
+#   var   = 0,40 - 0,575² = 0,069375 ; EP = sqrt(var/100) = 0,026339
+#   Elo   = 400*log10(0,575/0,425) = 52,51
+#   LLR(0,+5) = 100*(s1-s0)*(2s-s0-s1)/(2*var), s0 = 0,5, s1 = 0,507192 -> 0,7405
+
+
+def test_penta_category_of_pair():
+    from engine_xadrez.validation.stats import pair_category
+
+    assert pair_category(0.0, 0.0) == 0  # LL
+    assert pair_category(0.0, 0.5) == 1  # LD
+    assert pair_category(0.5, 0.0) == 1
+    assert pair_category(0.5, 0.5) == 2  # DD
+    assert pair_category(1.0, 0.0) == 2  # WL
+    assert pair_category(1.0, 0.5) == 3  # WD
+    assert pair_category(1.0, 1.0) == 4  # WW
+
+
+def test_penta_score_variance_and_elo():
+    from engine_xadrez.validation.stats import PentaResult, elo_with_ci_penta
+
+    r = PentaResult(5, 15, 40, 25, 15)
+    assert r.pairs == 100 and r.games == 200
+    assert r.score == pytest.approx(0.575)
+    assert r.score_variance == pytest.approx(0.069375)
+    elo, low, high = elo_with_ci_penta(r)
+    assert elo == pytest.approx(52.51, abs=0.01)
+    # s ± 1,96*0,026339 = 0,52338 .. 0,62662
+    assert low == pytest.approx(elo_from_score(0.575 - 1.96 * 0.026339), abs=0.01)
+    assert high == pytest.approx(elo_from_score(0.575 + 1.96 * 0.026339), abs=0.01)
+    assert low == pytest.approx(16.2, abs=0.2)
+    assert high == pytest.approx(89.9, abs=0.3)
+
+
+def test_penta_llr_example_and_decision():
+    from engine_xadrez.validation.stats import PentaResult, sprt_decision_penta, sprt_llr_penta
+
+    r = PentaResult(5, 15, 40, 25, 15)
+    assert sprt_llr_penta(r, 0, 5) == pytest.approx(0.7405, abs=1e-3)
+    assert sprt_decision_penta(r, 0, 5) == "continue"
+    # 6x mais pares, mesmo perfil: LLR cresce 6x (4,44) e cruza +2,944
+    big = PentaResult(30, 90, 240, 150, 90)
+    assert sprt_llr_penta(big, 0, 5) == pytest.approx(6 * 0.7405, abs=5e-3)
+    assert sprt_decision_penta(big, 0, 5) == "H1"
+    # perfil invertido: H0
+    assert sprt_decision_penta(PentaResult(90, 150, 240, 90, 30), 0, 5) == "H0"
+
+
+def test_penta_symmetric_and_variance_reflects_pair_correlation():
+    from engine_xadrez.validation.stats import PentaResult, elo_with_ci_penta
+
+    # LL=10, DD/WL=80, WW=10: s = 0,5. E[x²] = (80*.25 + 10)/100 = 0,30 -> var = 0,05
+    r = PentaResult(10, 0, 80, 0, 10)
+    elo, low, high = elo_with_ci_penta(r)
+    assert elo == pytest.approx(0.0, abs=1e-9)
+    assert r.score_variance == pytest.approx(0.05)
+    assert low < 0 < high
+    # Pares quase sempre empatados/trocados (correlação negativa entre as cores): variância
+    # bem menor. LD=10, mid=80, WD=10: E[x²] = (10*.0625 + 80*.25 + 10*.5625)/100 = 0,2625
+    # -> var = 0,2625 - 0,25 = 0,0125
+    assert PentaResult(0, 10, 80, 10, 0).score_variance == pytest.approx(0.0125)
+
+
+def test_penta_zero_variance_gives_zero_llr():
+    from engine_xadrez.validation.stats import PentaResult, sprt_llr_penta
+
+    assert sprt_llr_penta(PentaResult(0, 0, 50, 0, 0), 0, 5) == 0.0
