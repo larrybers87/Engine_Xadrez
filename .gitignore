@@ -18,7 +18,8 @@ runs/
 logs/
 
 # binários de terceiros
-tools/bin/
+tools/bin/*
+!tools/bin/HASHES.txt
 *.exe
 
 # segredos

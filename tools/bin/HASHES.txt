@@ -1,0 +1,21 @@
+# Binários externos baixados (NÃO versionados; só este arquivo entra no git).
+# SHA256 calculado localmente em 2026-12-02. Para conferir de novo:
+#   sha256sum tools/bin/dl/*.zip tools/bin/books/8moves_v3.pgn
+#
+# fastchess v1.8.3-alpha (todas as tags do projeto são "-alpha"; não há release estável; 2026-11-07)
+#   URL: https://github.com/Disservin/fastchess/releases/download/v1.8.3-alpha/fastchess-windows-x86-64.zip
+#   licença MIT; 7192293 bytes; SHA256 publicado pela API do GitHub == calculado
+e4c66cceec4122d0638022da55e6841487a1dd9a4819685893749dbd7c645033  fastchess-windows-x86-64.zip
+#
+# Stockfish 19 (sf_19, 2026-09-05)
+#   URL: https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip
+#   licença GPL-3.0; 81431614 bytes; SHA256 publicado pela API do GitHub == calculado
+3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7  stockfish-windows-x86-64-universal.zip
+#
+# Livro 8moves_v3 (repositório official-stockfish/books, branch master; repositório CC0-1.0)
+#   URL: https://raw.githubusercontent.com/official-stockfish/books/master/8moves_v3.pgn.zip
+#   807558 bytes; sem SHA256 publicado. SHA-1 de blob git publicado pela API == calculado (git hash-object): 572bcf2eff104c51c64e796313f0589ce97e7044
+#   O SHA256 abaixo foi calculado por nós e serve só para detectar alteração futura.
+7e1e9dd118b4bb97d8a8b5b8a790c86e21f8509d59a27d2883767d94477be02e  8moves_v3.pgn.zip
+#   Conteúdo extraído (8037438 bytes, 34700 partidas de abertura):
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  8moves_v3.pgn

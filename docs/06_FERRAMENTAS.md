@@ -15,7 +15,15 @@
 
 Versões verificadas no PyPI em 02/12/2026: torch 2.15.0, numpy 2.5.5, numba 0.68.1, FastAPI 0.165.0, PySide6 6.12.1, pytest 9.2.0, ruff 0.17.6, uv 0.13.12, python-chess 1.11.2.
 
-Não foi possível confirmar a versão atual do fastchess nem os arquivos do release do Cute Chess 1.5.1; conferir na página de releases.
+### Binários em uso (baixados em 2026-12-02, em `tools/bin/`, fora do git)
+
+| Ferramenta | Versão | Observação |
+|---|---|---|
+| fastchess | v1.8.3-alpha | **Não existe release estável**: todas as tags do projeto terminam em `-alpha` (as de 1.8.x não são marcadas como pré-release no GitHub). Usamos a mais recente e registramos o fato. |
+| Stockfish | 19 (`sf_19`) | Build `windows-x86-64-universal`, único para Windows x64; escolhe AVX2/BMI2 etc. em tempo de execução. GPL-3.0. |
+| 8moves_v3.pgn | master de `official-stockfish/books` | 34.700 aberturas de 8 lances, CC0. |
+
+Versões, URLs oficiais e SHA256 calculados localmente: [tools/bin/HASHES.txt](../tools/bin/HASHES.txt) (único arquivo de `tools/bin/` que entra no git). O Cute Chess 1.5.1 não foi baixado.
 
 ## Skills (skills.sh)
 
