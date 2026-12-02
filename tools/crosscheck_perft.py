@@ -16,6 +16,7 @@ import argparse
 import random
 import subprocess
 import sys
+from pathlib import Path
 
 import chess
 
@@ -67,7 +68,8 @@ def main() -> int:
 
     fens = random_positions(args.positions, random.Random(args.seed))
     result = subprocess.run(
-        [args.binary, "perft-batch", str(args.depth)],
+        # resolve() evita falha no Windows, onde caminho relativo com "/" não acha o .exe
+        [str(Path(args.binary).resolve()), "perft-batch", str(args.depth)],
         input="\n".join(fens) + "\n",
         capture_output=True,
         text=True,
