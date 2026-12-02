@@ -74,6 +74,7 @@ def test_engine_vs_itself_is_about_zero(tmp_path):
     r = run_match(a, b, aberturas, tmp_path / "self", max_plies=200)
     assert r.penta.pairs == 12
     _elo, low, high = elo_with_ci_penta(r.penta)
+    assert r.warning is not None and "IC degenerado" in r.warning
     # Mesma engine, mesmos nós: o par é espelhado, a diferença tem de ser exatamente 0.
     assert r.penta.score == pytest.approx(0.5)
     assert low <= 0 <= high or r.penta.score_variance == 0
@@ -109,3 +110,12 @@ def test_events_file_follows_schema(tmp_path):
     mv = next(e for e in linhas if e["type"] == "move")
     assert {"game", "ply", "uci", "fen_after", "source", "time_ms"} <= set(mv)
     assert r.penta.pairs == 2
+
+
+def test_degenerate_warning_only_when_variance_is_zero():
+    from engine_xadrez.validation.match import degenerate_warning
+
+    assert degenerate_warning(PentaResult(0, 0, 20, 0, 0)) is not None
+    assert degenerate_warning(PentaResult(0, 0, 0, 0, 7)) is not None  # todos os pares iguais
+    assert degenerate_warning(PentaResult(1, 6, 16, 6, 11)) is None
+    assert degenerate_warning(PentaResult(0, 0, 0, 0, 0)) is None  # sem pares: nada a dizer

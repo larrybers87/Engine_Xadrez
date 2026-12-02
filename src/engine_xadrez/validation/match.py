@@ -68,6 +68,21 @@ class MatchOutcome:
     llr: float
     run_dir: Path
     games: list[dict] = field(default_factory=list)
+    warning: str | None = None
+
+
+def degenerate_warning(penta: PentaResult) -> str | None:
+    """Aviso quando todos os pares têm o mesmo resultado (variância zero).
+
+    Nesse caso o erro padrão é 0 e o IC sai como [x, x], o que parece precisão e não é:
+    é falta de variedade. Acontece com engine determinística contra ela mesma.
+    """
+    if penta.pairs > 0 and penta.score_variance <= 1e-12:
+        return (
+            "IC degenerado: todos os pares iguais; o intervalo [x, x] NÃO é precisão. "
+            "Use aberturas variadas ou engines diferentes."
+        )
+    return None
 
 
 def pair_result_from_scores(score_white_game: float, score_black_game: float) -> int:
@@ -373,6 +388,9 @@ def run_match(
             elo=elo,
             elo_ci=[low, high],
             llr=llr,
+            **({"warning": aviso} if (aviso := degenerate_warning(penta)) else {}),
         )
     ev.close()
-    return MatchOutcome(penta, wins, draws, losses, decision, llr, run_dir, games)
+    return MatchOutcome(
+        penta, wins, draws, losses, decision, llr, run_dir, games, degenerate_warning(penta)
+    )

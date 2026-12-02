@@ -44,6 +44,9 @@ def main() -> int:
     p.add_argument("--pairs", type=int, default=50, help="máximo de pares (2 jogos cada)")
     p.add_argument("--random-plies", type=int, default=4)
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument(
+        "--no-shuffle", action="store_true", help="aberturas do arquivo em ordem (sem embaralhar)"
+    )
     p.add_argument("--max-plies", type=int, default=300)
     p.add_argument("--sprt", nargs=2, type=float, metavar=("ELO0", "ELO1"))
     p.add_argument("--alpha", type=float, default=0.05)
@@ -57,7 +60,7 @@ def main() -> int:
     openings = load_openings(
         args.openings,
         plies=args.plies,
-        seed=args.seed,
+        seed=None if (args.no_shuffle and args.openings) else args.seed,
         random_plies=args.random_plies,
         count=args.pairs,
     )[: args.pairs]
@@ -84,6 +87,8 @@ def main() -> int:
         print(
             f"SPRT [{args.sprt[0]:g}, {args.sprt[1]:g}]: LLR = {r.llr:.3f} (limites {lo:.3f}, {up:.3f}) -> {r.decision}"
         )
+    if r.warning:
+        print(f"AVISO: {r.warning}")
     print(f"eventos: {r.run_dir / 'events.jsonl'}")
     return 0
 
