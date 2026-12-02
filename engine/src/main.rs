@@ -4,17 +4,38 @@
 //!   xadrez divide <profundidade> [FEN]     contagem por lance inicial
 //!   xadrez perft-batch <profundidade>      lê FENs da entrada padrão, uma contagem por linha
 //!   xadrez search <profundidade> [FEN]     melhor lance, valor (cp, de quem joga), nós e nós/s
+//!   xadrez play-random <partidas> <nós> [semente]
+//!                                          engine contra jogador aleatório (cores alternadas);
+//!                                          com 1 partida, mostra o tabuleiro a cada lance
 //!
 //! Sem FEN, usa a posição inicial.
 
 use std::io::{self, BufRead, Write};
 use std::time::Instant;
-use xadrez::search::search;
-use xadrez::{perft, perft_divide, Board, Game, START_FEN};
+use xadrez::play::{play_vs_random_with, Outcome, PlayConfig};
+use xadrez::search::{search, Limits};
+use xadrez::{perft, perft_divide, Board, Color, Game, START_FEN};
 
 fn usage() -> ! {
     eprintln!("uso: xadrez <perft|divide|perft-batch> <profundidade> [FEN]");
     std::process::exit(2);
+}
+
+/// Desenha o tabuleiro em texto, brancas embaixo.
+fn print_board(board: &Board) {
+    for rank in (0..8u8).rev() {
+        let mut line = format!("{} ", rank + 1);
+        for file in 0..8u8 {
+            let c = board.piece_on(rank * 8 + file).map_or('.', |p| p.to_char());
+            line.push(c);
+            line.push(' ');
+        }
+        println!("{line}");
+    }
+    println!(
+        "  a b c d e f g h
+"
+    );
 }
 
 fn main() {
@@ -78,6 +99,68 @@ fn main() {
                 secs,
                 r.nodes as f64 / secs.max(1e-9) / 1e6
             );
+        }
+        "play-random" => {
+            let nodes: u64 = args
+                .get(2)
+                .and_then(|s| s.parse().ok())
+                .unwrap_or_else(|| usage());
+            let seed0: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
+            let config = PlayConfig {
+                limits: Limits {
+                    max_depth: 8,
+                    max_nodes: nodes,
+                },
+                max_plies: 400,
+            };
+            let (mut wins, mut draws, mut losses, mut illegal) = (0, 0, 0, 0);
+            for i in 0..depth as u64 {
+                let engine = if i % 2 == 0 {
+                    Color::White
+                } else {
+                    Color::Black
+                };
+                let verbose = depth == 1;
+                let r = play_vs_random_with(engine, &config, seed0 + i, |game, m| {
+                    if verbose {
+                        println!("{}", m.to_uci());
+                        print_board(&game.board);
+                    }
+                });
+                illegal += r.illegal_moves;
+                let label = match r.outcome {
+                    Outcome::Win(c) if c == engine => {
+                        wins += 1;
+                        "engine vence".to_string()
+                    }
+                    Outcome::Win(_) => {
+                        losses += 1;
+                        "engine PERDE".to_string()
+                    }
+                    other => {
+                        draws += 1;
+                        format!("{other:?}")
+                    }
+                };
+                let cor = if engine == Color::White {
+                    "brancas"
+                } else {
+                    "pretas"
+                };
+                println!(
+                    "partida {:>3}: engine {cor:<7} {label} em {} plies",
+                    i + 1,
+                    r.plies
+                );
+            }
+            println!(
+                "
+{} partidas: {wins} vitórias, {draws} empates, {losses} derrotas, {illegal} lances ilegais",
+                depth
+            );
+            if wins != depth as u64 || illegal > 0 {
+                std::process::exit(1);
+            }
         }
         "perft-batch" => {
             let stdin = io::stdin();
