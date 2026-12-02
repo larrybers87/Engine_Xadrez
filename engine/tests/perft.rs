@@ -176,3 +176,53 @@ fn xeque_mate_e_afogamento_nao_tem_lances() {
     assert!(!b.in_check());
     assert!(b.legal_moves().is_empty());
 }
+
+#[test]
+fn fen_ilegal_e_rejeitada_sem_panic() {
+    let ruins = [
+        // lado que não joga está em xeque (o lado a jogar capturaria o rei)
+        "4k3/8/8/8/8/8/4R3/4K3 w - - 0 1",
+        // direito de roque sem rei em e1
+        "4k3/8/8/8/8/8/8/3K3R w K - 0 1",
+        // direito de roque sem torre em h1
+        "4k3/8/8/8/8/8/8/R3K3 w K - 0 1",
+        // peão na primeira e na última fileira
+        "4k3/8/8/8/8/8/8/p3K3 b - - 0 1",
+        "P3k3/8/8/8/8/8/8/4K3 w - - 0 1",
+        // en passant: fileira errada, sem peão que avançou, casa ep ocupada
+        "4k3/8/8/8/8/8/P7/4K3 w - b3 0 1",
+        "4k3/8/8/8/8/8/8/4K3 b - e3 0 1",
+        "4k3/8/8/8/4P3/4N3/8/4K3 b - e3 0 1",
+        // mais de 8 peões, mais de 16 peças, dois reis
+        "4k3/pppppppp/p7/8/8/8/8/4K3 b - - 0 1",
+        "rnbqkbnr/pppppppp/8/8/8/QQQQ4/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "4k3/8/8/8/8/8/8/3KK3 w - - 0 1",
+        // dígitos 0 e 9, e fileira com dígitos que estouram u8
+        "4k3/8/8/8/8/8/8/0K7 w - - 0 1",
+        "4k3/8/8/8/8/8/8/K8 w - - 0 1",
+        "k8888888888888888888888888888888888888888888888888888888888888888888888/8/8/8/8/8/8/K7 w - - 0 1",
+        // campos faltando ou sobrando
+        "4k3/8/8/8/8/8/8/4K3",
+        "4k3/8/8/8/8/8/8/4K3 w",
+        "4k3/8/8/8/8/8/8/4K3 w - -",
+        "4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra",
+        // contadores inválidos
+        "4k3/8/8/8/8/8/8/4K3 w - - x 1",
+        "4k3/8/8/8/8/8/8/4K3 w - - 0 y",
+    ];
+    for fen in ruins {
+        assert!(Board::from_fen(fen).is_err(), "deveria rejeitar: {fen}");
+    }
+}
+
+#[test]
+fn fen_legitima_continua_aceita() {
+    for fen in [
+        "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
+        "rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3",
+        "rnbqkbnr/pppp1ppp/8/4pP2/8/8/PPPPP1PP/RNBQKBNR w KQkq e6 0 3",
+        "8/P6k/8/8/8/8/8/K7 w - - 0 1",
+    ] {
+        assert!(Board::from_fen(fen).is_ok(), "deveria aceitar: {fen}");
+    }
+}

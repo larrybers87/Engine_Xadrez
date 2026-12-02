@@ -117,12 +117,19 @@ impl Board {
         h
     }
 
+    /// Lê uma FEN completa (6 campos) e rejeita posições que o gerador de lances não suporta.
+    ///
+    /// A UCI recebe FEN de fora, então nada aqui pode virar panic mais adiante: o que é
+    /// ilegal no xadrez (rei em xeque do lado que não joga, peão na fileira de promoção,
+    /// roque sem rei ou torre) é recusado já na leitura.
     pub fn from_fen(fen: &str) -> Result<Board, String> {
-        let mut parts = fen.split_whitespace();
-        let placement = parts.next().ok_or("FEN vazia")?;
+        let fields: Vec<&str> = fen.split_whitespace().collect();
+        if fields.len() != 6 {
+            return Err(format!("FEN precisa de 6 campos, achei {}", fields.len()));
+        }
         let mut b = Board::empty();
 
-        let ranks: Vec<&str> = placement.split('/').collect();
+        let ranks: Vec<&str> = fields[0].split('/').collect();
         if ranks.len() != 8 {
             return Err(format!("FEN precisa de 8 fileiras, achei {}", ranks.len()));
         }
@@ -130,13 +137,19 @@ impl Board {
             let rank = 7 - i as u8;
             let mut file = 0u8;
             for c in row.chars() {
+                if file > 7 {
+                    return Err("fileira com mais de 8 casas".into());
+                }
                 if let Some(d) = c.to_digit(10) {
+                    if !(1..=8).contains(&d) {
+                        return Err(format!("dígito inválido '{c}' na fileira {}", rank + 1));
+                    }
                     file += d as u8;
-                } else {
-                    let p = Piece::from_char(c).ok_or(format!("peça inválida '{c}'"))?;
-                    if file > 7 {
+                    if file > 8 {
                         return Err("fileira com mais de 8 casas".into());
                     }
+                } else {
+                    let p = Piece::from_char(c).ok_or(format!("peça inválida '{c}'"))?;
                     b.put(p, rank * 8 + file);
                     file += 1;
                 }
@@ -145,43 +158,104 @@ impl Board {
                 return Err(format!("fileira {} não soma 8 casas", rank + 1));
             }
         }
-        for color in [Color::White, Color::Black] {
-            if b.pieces[color.idx()][PieceType::King.idx()].count_ones() != 1 {
-                return Err("cada lado precisa de exatamente um rei".into());
-            }
-        }
 
-        b.side = match parts.next().unwrap_or("w") {
+        b.side = match fields[1] {
             "w" => Color::White,
             "b" => Color::Black,
             s => return Err(format!("lado a jogar inválido '{s}'")),
         };
 
-        for c in parts.next().unwrap_or("-").chars() {
-            b.castling |= match c {
-                'K' => WHITE_KING_SIDE,
-                'Q' => WHITE_QUEEN_SIDE,
-                'k' => BLACK_KING_SIDE,
-                'q' => BLACK_QUEEN_SIDE,
-                '-' => 0,
-                _ => return Err(format!("direito de roque inválido '{c}'")),
-            };
+        if fields[2] != "-" {
+            for c in fields[2].chars() {
+                let bit = match c {
+                    'K' => WHITE_KING_SIDE,
+                    'Q' => WHITE_QUEEN_SIDE,
+                    'k' => BLACK_KING_SIDE,
+                    'q' => BLACK_QUEEN_SIDE,
+                    _ => return Err(format!("direito de roque inválido '{c}'")),
+                };
+                if b.castling & bit != 0 {
+                    return Err(format!("direito de roque repetido '{c}'"));
+                }
+                b.castling |= bit;
+            }
         }
 
-        let ep = parts.next().unwrap_or("-");
-        if ep != "-" {
-            let bytes = ep.as_bytes();
+        if fields[3] != "-" {
+            let bytes = fields[3].as_bytes();
             if bytes.len() != 2 || !(b'a'..=b'h').contains(&bytes[0]) || !(b'1'..=b'8').contains(&bytes[1]) {
-                return Err(format!("casa de en passant inválida '{ep}'"));
+                return Err(format!("casa de en passant inválida '{}'", fields[3]));
             }
             b.ep = Some((bytes[1] - b'1') * 8 + (bytes[0] - b'a'));
         }
 
-        b.halfmove = parts.next().map_or(Ok(0), |s| s.parse().map_err(|_| "contador de 50 lances inválido"))?;
-        b.fullmove = parts.next().map_or(Ok(1), |s| s.parse().map_err(|_| "número do lance inválido"))?;
+        b.halfmove = fields[4].parse().map_err(|_| "contador de 50 lances inválido")?;
+        b.fullmove = fields[5].parse().map_err(|_| "número do lance inválido")?;
 
+        b.validate()?;
         b.hash = b.compute_hash();
         Ok(b)
+    }
+
+    /// Confere se a posição é uma posição de xadrez que o gerador sabe tratar.
+    fn validate(&self) -> Result<(), String> {
+        for color in [Color::White, Color::Black] {
+            let c = color.idx();
+            if self.pieces[c][PieceType::King.idx()].count_ones() != 1 {
+                return Err("cada lado precisa de exatamente um rei".into());
+            }
+            if self.pieces[c][PieceType::Pawn.idx()].count_ones() > 8 {
+                return Err("mais de 8 peões de uma cor".into());
+            }
+            if self.occ[c].count_ones() > 16 {
+                return Err("mais de 16 peças de uma cor".into());
+            }
+        }
+        let pawns = self.pieces[0][PieceType::Pawn.idx()] | self.pieces[1][PieceType::Pawn.idx()];
+        if pawns & (0xFF | (0xFFu64 << 56)) != 0 {
+            return Err("peão na primeira ou na última fileira".into());
+        }
+
+        // Quem não joga não pode estar em xeque: senão o lado a jogar capturaria o rei.
+        let waiting = self.side.flip();
+        if self.is_attacked(self.king_square(waiting), self.side) {
+            return Err("o rei do lado que não joga está em xeque".into());
+        }
+
+        // Cada direito de roque exige o rei e a torre nas casas de origem.
+        for (bit, color, king_sq, rook_sq) in [
+            (WHITE_KING_SIDE, Color::White, 4u8, 7u8),
+            (WHITE_QUEEN_SIDE, Color::White, 4, 0),
+            (BLACK_KING_SIDE, Color::Black, 60, 63),
+            (BLACK_QUEEN_SIDE, Color::Black, 60, 56),
+        ] {
+            if self.castling & bit != 0
+                && (self.mailbox[king_sq as usize] != Some(Piece { color, kind: PieceType::King })
+                    || self.mailbox[rook_sq as usize] != Some(Piece { color, kind: PieceType::Rook }))
+            {
+                return Err("direito de roque sem rei ou torre na casa de origem".into());
+            }
+        }
+
+        // En passant: o peão que avançou duas casas tem de estar à frente da casa ep,
+        // e a casa ep e a de origem do peão têm de estar vazias.
+        if let Some(e) = self.ep {
+            let (rank, mover, behind, origin) = match self.side {
+                // Brancas jogam: o peão preto acabou de avançar de e7 para e5 (ep em e6).
+                Color::White => (5u8, Color::Black, e.wrapping_sub(8), e.wrapping_add(8)),
+                Color::Black => (2u8, Color::White, e.wrapping_add(8), e.wrapping_sub(8)),
+            };
+            if e / 8 != rank {
+                return Err("casa de en passant na fileira errada".into());
+            }
+            if self.mailbox[e as usize].is_some()
+                || self.mailbox[origin as usize].is_some()
+                || self.mailbox[behind as usize] != Some(Piece { color: mover, kind: PieceType::Pawn })
+            {
+                return Err("casa de en passant incoerente com os peões".into());
+            }
+        }
+        Ok(())
     }
 
     pub fn to_fen(&self) -> String {
