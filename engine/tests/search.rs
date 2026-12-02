@@ -267,3 +267,105 @@ fn material_insuficiente_vale_zero_na_busca() {
     let mut g = board("4k3/8/8/8/8/8/8/3BK3 w - - 0 1");
     assert_eq!(search(&mut g, 2).score, 0);
 }
+
+// ---- Aprofundamento iterativo com limite de nós ----
+
+use xadrez::search::{search_iterative, Limits};
+
+fn ilimitado(depth: u32) -> Limits {
+    Limits {
+        max_depth: depth,
+        max_nodes: u64::MAX,
+    }
+}
+
+#[test]
+fn iterativo_chega_a_profundidade_pedida_com_o_mesmo_valor() {
+    for fen in posicoes_aleatorias(15, 41) {
+        let fixa = search(&mut board(&fen), 3);
+        let it = search_iterative(&mut board(&fen), ilimitado(3));
+        assert_eq!(it.depth, 3, "{fen}");
+        assert_eq!(it.score, fixa.score, "{fen}");
+        assert!(it.best.is_some());
+    }
+}
+
+#[test]
+fn iterativo_respeita_o_limite_de_nos_e_devolve_lance_legal() {
+    let mut g = board(CANONICAS[1]); // Kiwipete: profundidade 5 custa 147 milhões de nós
+    let limite = 20_000;
+    let r = search_iterative(
+        &mut g,
+        Limits {
+            max_depth: 12,
+            max_nodes: limite,
+        },
+    );
+    assert!(r.depth >= 1 && r.depth < 12, "profundidade {}", r.depth);
+    assert!(r.nodes < 2 * limite, "{} nós para limite {limite}", r.nodes);
+    let m = r.best.expect("deve haver lance");
+    assert!(g.board.legal_moves().as_slice().contains(&m));
+    // A busca não mexe na posição.
+    assert_eq!(g.board.to_fen(), CANONICAS[1]);
+}
+
+#[test]
+fn iterativo_e_deterministico_com_limite_de_nos() {
+    let lim = Limits {
+        max_depth: 10,
+        max_nodes: 50_000,
+    };
+    let a = search_iterative(&mut board(CANONICAS[5]), lim);
+    let b = search_iterative(&mut board(CANONICAS[5]), lim);
+    assert_eq!(
+        (a.score, a.nodes, a.depth, a.best),
+        (b.score, b.nodes, b.depth, b.best)
+    );
+}
+
+#[test]
+fn iterativo_mais_nos_nunca_busca_menos_fundo() {
+    let mut anterior = 0;
+    for limite in [1_000, 10_000, 100_000, 1_000_000] {
+        let r = search_iterative(
+            &mut board(CANONICAS[4]),
+            Limits {
+                max_depth: 20,
+                max_nodes: limite,
+            },
+        );
+        assert!(
+            r.depth >= anterior,
+            "limite {limite}: {} < {anterior}",
+            r.depth
+        );
+        anterior = r.depth;
+    }
+}
+
+#[test]
+fn iterativo_para_ao_achar_o_mate() {
+    for fen in MATES_EM_2 {
+        let r = search_iterative(&mut board(fen), ilimitado(10));
+        assert_eq!(r.score, MATE - 3, "{fen}");
+        assert!(
+            r.depth <= 3,
+            "{fen}: continuou até a profundidade {}",
+            r.depth
+        );
+    }
+}
+
+#[test]
+fn iterativo_sempre_completa_a_profundidade_1() {
+    // Mesmo com limite de 1 nó, há um lance legal para jogar.
+    let r = search_iterative(
+        &mut board(CANONICAS[0]),
+        Limits {
+            max_depth: 8,
+            max_nodes: 1,
+        },
+    );
+    assert_eq!(r.depth, 1);
+    assert!(r.best.is_some());
+}

@@ -47,6 +47,23 @@ pub struct SearchResult {
     pub score: i32,
     /// Posições visitadas. Determinístico: serve de limite e de métrica nos testes.
     pub nodes: u64,
+    /// Profundidade da última iteração completa (em `search_q`, a pedida).
+    pub depth: u32,
+}
+
+/// Limites do aprofundamento iterativo. Preferimos `max_nodes` a tempo (regra 8 do CLAUDE.md):
+/// o resultado é o mesmo em qualquer máquina.
+#[derive(Copy, Clone, Debug)]
+pub struct Limits {
+    pub max_depth: u32,
+    pub max_nodes: u64,
+}
+
+/// Estado compartilhado da busca: contador de nós e aborto por limite.
+struct Ctx {
+    nodes: u64,
+    limit: u64,
+    stopped: bool,
 }
 
 /// Valor da posição quando não há lance legal.
@@ -287,22 +304,26 @@ fn alpha_beta(
     mut alpha: i32,
     beta: i32,
     qdepth: u32,
-    nodes: &mut u64,
+    ctx: &mut Ctx,
 ) -> i32 {
     if ply > 0 {
         if let Some(d) = draw_score(game) {
-            *nodes += 1;
+            ctx.nodes += 1;
             return d;
         }
     }
     if depth == 0 {
         if qdepth > 0 {
-            return quiescence(&mut game.board, ply, alpha, beta, qdepth, nodes);
+            return quiescence(&mut game.board, ply, alpha, beta, qdepth, &mut ctx.nodes);
         }
-        *nodes += 1;
+        ctx.nodes += 1;
         return evaluate(&game.board);
     }
-    *nodes += 1;
+    if ctx.nodes >= ctx.limit {
+        ctx.stopped = true;
+        return 0; // valor descartado: a iteração inteira é abandonada
+    }
+    ctx.nodes += 1;
     let moves = game.board.legal_moves();
     if moves.is_empty() {
         return terminal_score(&game.board, ply);
@@ -310,8 +331,11 @@ fn alpha_beta(
     let mut best = -INF;
     for &m in moves.as_slice() {
         game.play(m);
-        let score = -alpha_beta(game, depth - 1, ply + 1, -beta, -alpha, qdepth, nodes);
+        let score = -alpha_beta(game, depth - 1, ply + 1, -beta, -alpha, qdepth, ctx);
         game.undo();
+        if ctx.stopped {
+            return 0;
+        }
         if score > best {
             best = score;
             if score > alpha {
@@ -325,6 +349,40 @@ fn alpha_beta(
     best
 }
 
+/// Uma busca completa da raiz a `depth`. `first` é tentado primeiro (melhor lance da iteração
+/// anterior). Devolve `None` se o limite de nós interrompeu a iteração.
+fn root_search(
+    game: &mut Game,
+    depth: u32,
+    qdepth: u32,
+    first: Option<Move>,
+    ctx: &mut Ctx,
+) -> Option<(Move, i32)> {
+    let mut moves = game.board.legal_moves();
+    if let Some(f) = first {
+        if let Some(i) = moves.as_slice().iter().position(|&m| m == f) {
+            moves.as_mut_slice().swap(0, i);
+        }
+    }
+    let mut best_move = moves.as_slice()[0];
+    let mut best_score = -INF;
+    let mut alpha = -INF;
+    for &m in moves.as_slice() {
+        game.play(m);
+        let score = -alpha_beta(game, depth - 1, 1, -INF, -alpha, qdepth, ctx);
+        game.undo();
+        if ctx.stopped {
+            return None;
+        }
+        if score > best_score {
+            best_score = score;
+            best_move = m;
+            alpha = score;
+        }
+    }
+    Some((best_move, best_score))
+}
+
 /// Busca a profundidade fixa, com quiescência, e devolve o melhor lance.
 pub fn search(game: &mut Game, depth: u32) -> SearchResult {
     search_q(game, depth, QDEPTH_FULL)
@@ -335,47 +393,95 @@ pub fn search_opts(game: &mut Game, depth: u32, quiesce: bool) -> SearchResult {
     search_q(game, depth, if quiesce { QDEPTH_FULL } else { 0 })
 }
 
+/// Valor da raiz sem lance legal (mate ou afogamento).
+fn no_move_result(game: &Game, depth: u32) -> SearchResult {
+    SearchResult {
+        best: None,
+        score: terminal_score(&game.board, 0),
+        nodes: 1,
+        depth,
+    }
+}
+
 /// Busca com quiescência limitada a `qdepth` plies de capturas (0 = avaliação estática).
 /// Em empate de valor, fica o primeiro lance na ordem do gerador: resultado determinístico.
 /// A raiz nunca é declarada empate: a busca sempre escolhe um lance se houver algum.
 pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
-    let mut nodes = 1;
-    let moves = game.board.legal_moves();
-    if moves.is_empty() {
-        return SearchResult {
-            best: None,
-            score: terminal_score(&game.board, 0),
-            nodes,
-        };
+    if game.board.legal_moves().is_empty() {
+        return no_move_result(game, depth);
     }
+    let mut ctx = Ctx {
+        nodes: 1,
+        limit: u64::MAX,
+        stopped: false,
+    };
     if depth == 0 {
+        let first = game.board.legal_moves().as_slice()[0];
         let score = if qdepth > 0 {
-            quiescence(&mut game.board, 0, -INF, INF, qdepth, &mut nodes)
+            quiescence(&mut game.board, 0, -INF, INF, qdepth, &mut ctx.nodes)
         } else {
             evaluate(&game.board)
         };
         return SearchResult {
-            best: Some(moves.as_slice()[0]),
+            best: Some(first),
             score,
-            nodes,
+            nodes: ctx.nodes,
+            depth,
         };
     }
-    let mut best_move = moves.as_slice()[0];
-    let mut best_score = -INF;
-    let mut alpha = -INF;
-    for &m in moves.as_slice() {
-        game.play(m);
-        let score = -alpha_beta(game, depth - 1, 1, -INF, -alpha, qdepth, &mut nodes);
-        game.undo();
-        if score > best_score {
-            best_score = score;
-            best_move = m;
-            alpha = score;
+    let (best, score) = root_search(game, depth, qdepth, None, &mut ctx).expect("sem limite");
+    SearchResult {
+        best: Some(best),
+        score,
+        nodes: ctx.nodes,
+        depth,
+    }
+}
+
+/// Aprofundamento iterativo: busca profundidade 1, 2, 3... até `max_depth` ou até o limite de
+/// nós. Cada iteração tenta primeiro o melhor lance da anterior. Uma iteração interrompida
+/// pelo limite é descartada: vale o resultado da última completa. A profundidade 1 sempre
+/// completa (sem limite), para haver sempre um lance. Para cedo ao achar um mate que já
+/// cabe na profundidade buscada.
+pub fn search_iterative(game: &mut Game, limits: Limits) -> SearchResult {
+    if game.board.legal_moves().is_empty() {
+        return no_move_result(game, 0);
+    }
+    let mut ctx = Ctx {
+        nodes: 1,
+        limit: u64::MAX,
+        stopped: false,
+    };
+    let mut best: Option<(Move, i32)> = None;
+    let mut done = 0;
+    for depth in 1..=limits.max_depth.max(1) {
+        ctx.limit = if depth == 1 {
+            u64::MAX
+        } else {
+            limits.max_nodes
+        };
+        match root_search(game, depth, QDEPTH_FULL, best.map(|b| b.0), &mut ctx) {
+            Some(r) => {
+                best = Some(r);
+                done = depth;
+            }
+            None => break,
+        }
+        // Mate (dado ou sofrido) à distância de `MATE - |score|` plies, já visível nesta
+        // profundidade: buscar mais fundo não muda a resposta.
+        let score = best.map_or(0, |b| b.1.abs());
+        if score > MATE - 100 && depth as i32 >= MATE - score {
+            break;
+        }
+        if ctx.nodes >= limits.max_nodes {
+            break;
         }
     }
+    let (m, score) = best.expect("a profundidade 1 sempre completa");
     SearchResult {
-        best: Some(best_move),
-        score: best_score,
-        nodes,
+        best: Some(m),
+        score,
+        nodes: ctx.nodes,
+        depth: done,
     }
 }
