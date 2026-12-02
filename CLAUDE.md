@@ -60,7 +60,8 @@ Regras do Larry:
    - Mudança incompatível: `!` depois do escopo e rodapé `BREAKING CHANGE:`.
    - Um assunto por commit. Perft e testes passando antes de cada commit que toque `engine/`.
 3. **Branches**: `main` sempre verde; trabalho em `feat/<assunto>`, `fix/<assunto>`, `exp/<hipótese>` (experimentos H1 a H3). Merge por PR, com squash, título no mesmo padrão dos commits.
-4. **Nunca** `git push --force` em `main`, nem commit de dados, modelos ou credenciais. Commit e push só quando o Larry pedir.
+4. **Push automático** (regra do Larry, 02/12/2026): depois de cada commit, ou do conjunto de commits de um passo concluído, rodar `git push` da branch atual para a `origin` (na primeira vez, `git push -u origin main`), sem esperar pedido. Antes de cada push: `cargo fmt --check`, `cargo clippy`, `cargo test` e `pytest` limpos; se algo falhar, corrigir antes e nunca enviar código quebrado. Se o push for rejeitado, avisar o Larry e parar. Enquanto o Larry for o único a trabalhar, vale trabalhar direto na `main`; experimentos (H1 a H3) usam `exp/<hipótese>`, também enviada.
+5. **Nunca** `git push --force` nem `--force-with-lease` em `main`, nem commit de dados, modelos, `.venv`, `target/` ou credenciais.
 5. Mapa visual da arquitetura: `docs/mapa.html` (abrir no navegador). O artefato do claude.ai é privado e o Claude Code não o enxerga.
 
 ## Skills sugeridas
