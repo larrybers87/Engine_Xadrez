@@ -8,7 +8,8 @@
 //!                                          engine contra jogador aleatório (cores alternadas);
 //!                                          com 1 partida, mostra o tabuleiro a cada lance
 //!
-//! Sem FEN, usa a posição inicial.
+//! Sem FEN, usa a posição inicial. Sem argumentos, fala o protocolo UCI (é como GUIs e o
+//! fastchess usam a engine).
 
 use std::io::{self, BufRead, Write};
 use std::time::Instant;
@@ -40,6 +41,11 @@ fn print_board(board: &Board) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Sem argumentos (ou com `uci`), fala UCI pela entrada e saída padrão, como uma engine.
+    if args.is_empty() || args[0] == "uci" {
+        xadrez::uci::run(io::stdin().lock(), Box::new(io::stdout()));
+        return;
+    }
     if args.len() < 2 {
         usage();
     }

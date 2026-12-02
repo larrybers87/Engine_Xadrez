@@ -31,7 +31,10 @@
 use crate::board::Board;
 use crate::eval::{evaluate, PIECE_VALUE};
 use crate::game::Game;
-use crate::types::{Move, MoveList, PieceType};
+use crate::types::{Move, MoveList, PieceType, NULL_MOVE};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Instant;
 
 /// Valor de um mate no ply 0. Muito acima de qualquer avaliação de material.
 pub const MATE: i32 = 30_000;
@@ -49,6 +52,8 @@ pub struct SearchResult {
     pub nodes: u64,
     /// Profundidade da última iteração completa (em `search_q`, a pedida).
     pub depth: u32,
+    /// Variante principal (linha que a busca espera ser jogada), começando em `best`.
+    pub pv: Vec<Move>,
 }
 
 /// Limites do aprofundamento iterativo. Preferimos `max_nodes` a tempo (regra 8 do CLAUDE.md):
@@ -59,11 +64,72 @@ pub struct Limits {
     pub max_nodes: u64,
 }
 
-/// Estado compartilhado da busca: contador de nós e aborto por limite.
+/// Controle externo da busca: pedido de parada vindo de outra thread (comando `stop` do UCI)
+/// e prazo de tempo. Sem isto (valor padrão) a busca só obedece aos limites de profundidade e
+/// de nós, e fica determinística.
+#[derive(Clone, Default)]
+pub struct Control {
+    pub stop: Option<Arc<AtomicBool>>,
+    /// Prazo duro: ao passar dele a iteração em curso é abandonada.
+    pub hard_deadline: Option<Instant>,
+    /// Prazo suave: depois dele não se começa uma nova profundidade.
+    pub soft_deadline: Option<Instant>,
+}
+
+const MAX_PV: usize = 64;
+
+/// Estado compartilhado da busca: contador de nós, aborto por limite e tabela da variante principal.
 struct Ctx {
     nodes: u64,
     limit: u64,
     stopped: bool,
+    /// Contador de chamadas, para olhar o relógio e a flag só de vez em quando.
+    tick: u32,
+    /// Falso na profundidade 1, que sempre completa.
+    interruptible: bool,
+    control: Control,
+    /// `pv[ply][..pv_len[ply]]`: melhor linha a partir daquele ply.
+    pv: Box<[[Move; MAX_PV]; MAX_PV]>,
+    pv_len: [usize; MAX_PV + 1],
+}
+
+impl Ctx {
+    fn new(control: &Control) -> Ctx {
+        Ctx {
+            nodes: 1,
+            limit: u64::MAX,
+            stopped: false,
+            tick: 0,
+            interruptible: false,
+            control: control.clone(),
+            pv: Box::new([[NULL_MOVE; MAX_PV]; MAX_PV]),
+            pv_len: [0; MAX_PV + 1],
+        }
+    }
+
+    /// A flag de parada foi levantada ou o prazo duro passou?
+    fn external_stop(&self) -> bool {
+        if let Some(flag) = &self.control.stop {
+            if flag.load(Ordering::Relaxed) {
+                return true;
+            }
+        }
+        self.control
+            .hard_deadline
+            .is_some_and(|d| Instant::now() >= d)
+    }
+
+    /// Registra `m` como melhor lance do `ply` e herda a linha do filho.
+    fn update_pv(&mut self, ply: usize, m: Move) {
+        if ply + 1 >= MAX_PV {
+            return;
+        }
+        let n = self.pv_len[ply + 1].min(MAX_PV - 1);
+        let (head, tail) = self.pv.split_at_mut(ply + 1);
+        head[ply][0] = m;
+        head[ply][1..=n].copy_from_slice(&tail[0][..n]);
+        self.pv_len[ply] = n + 1;
+    }
 }
 
 /// Valor da posição quando não há lance legal.
@@ -358,6 +424,10 @@ fn alpha_beta(
     qdepth: u32,
     ctx: &mut Ctx,
 ) -> i32 {
+    let pl = ply as usize;
+    if pl < MAX_PV {
+        ctx.pv_len[pl] = 0;
+    }
     if ply > 0 {
         if let Some(d) = draw_score(game) {
             ctx.nodes += 1;
@@ -374,6 +444,11 @@ fn alpha_beta(
     if ctx.nodes >= ctx.limit {
         ctx.stopped = true;
         return 0; // valor descartado: a iteração inteira é abandonada
+    }
+    ctx.tick = ctx.tick.wrapping_add(1);
+    if ctx.interruptible && ctx.tick & 1023 == 0 && ctx.external_stop() {
+        ctx.stopped = true;
+        return 0;
     }
     ctx.nodes += 1;
     let moves = game.board.legal_moves();
@@ -393,6 +468,7 @@ fn alpha_beta(
             best = score;
             if score > alpha {
                 alpha = score;
+                ctx.update_pv(pl, m);
             }
         }
         if alpha >= beta {
@@ -427,6 +503,7 @@ fn root_search(
             best_score = score;
             best_move = m;
             alpha = score;
+            ctx.update_pv(0, m);
         }
     }
     Some((best_move, best_score))
@@ -449,6 +526,7 @@ fn no_move_result(game: &Game, depth: u32) -> SearchResult {
         score: terminal_score(&game.board, 0),
         nodes: 1,
         depth,
+        pv: Vec::new(),
     }
 }
 
@@ -459,11 +537,7 @@ pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
     if game.board.legal_moves().is_empty() {
         return no_move_result(game, depth);
     }
-    let mut ctx = Ctx {
-        nodes: 1,
-        limit: u64::MAX,
-        stopped: false,
-    };
+    let mut ctx = Ctx::new(&Control::default());
     if depth == 0 {
         let first = game.board.legal_moves().as_slice()[0];
         let score = if qdepth > 0 {
@@ -476,6 +550,7 @@ pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
             score,
             nodes: ctx.nodes,
             depth,
+            pv: vec![first],
         };
     }
     let (best, score) = root_search(game, depth, qdepth, None, &mut ctx).expect("sem limite");
@@ -484,6 +559,7 @@ pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
         score,
         nodes: ctx.nodes,
         depth,
+        pv: ctx.pv[0][..ctx.pv_len[0]].to_vec(),
     }
 }
 
@@ -493,36 +569,70 @@ pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
 /// completa (sem limite), para haver sempre um lance. Para cedo ao achar um mate que já
 /// cabe na profundidade buscada.
 pub fn search_iterative(game: &mut Game, limits: Limits) -> SearchResult {
+    search_iterative_ctl(game, limits, &Control::default(), &mut |_| {})
+}
+
+/// Como `search_iterative`, com controle externo (parada, prazos) e um aviso a cada
+/// profundidade completa (`on_depth`), usado para imprimir `info` no UCI. Com prazo ou flag a
+/// busca deixa de ser determinística; sem eles (`Control::default()`) continua sendo.
+pub fn search_iterative_ctl(
+    game: &mut Game,
+    limits: Limits,
+    control: &Control,
+    on_depth: &mut dyn FnMut(&SearchResult),
+) -> SearchResult {
     if game.board.legal_moves().is_empty() {
         return no_move_result(game, 0);
     }
-    let mut ctx = Ctx {
-        nodes: 1,
-        limit: u64::MAX,
-        stopped: false,
-    };
+    let mut ctx = Ctx::new(control);
     let mut best: Option<(Move, i32)> = None;
+    let mut pv: Vec<Move> = Vec::new();
     let mut done = 0;
-    for depth in 1..=limits.max_depth.max(1) {
+    for depth in 1..=limits.max_depth.clamp(1, MAX_PV as u32 - 1) {
         ctx.limit = if depth == 1 {
             u64::MAX
         } else {
             limits.max_nodes
         };
+        ctx.interruptible = depth > 1;
         match root_search(game, depth, QDEPTH_FULL, best.map(|b| b.0), &mut ctx) {
             Some(r) => {
                 best = Some(r);
                 done = depth;
+                pv = ctx.pv[0][..ctx.pv_len[0]].to_vec();
             }
             None => break,
         }
+        let (m, score) = best.expect("acabou de definir");
+        on_depth(&SearchResult {
+            best: Some(m),
+            score,
+            nodes: ctx.nodes,
+            depth: done,
+            pv: pv.clone(),
+        });
         // Mate (dado ou sofrido) à distância de `MATE - |score|` plies, já visível nesta
         // profundidade: buscar mais fundo não muda a resposta.
-        let score = best.map_or(0, |b| b.1.abs());
-        if score > MATE - 100 && depth as i32 >= MATE - score {
+        let abs = score.abs();
+        if abs > MATE - 100 && depth as i32 >= MATE - abs {
             break;
         }
         if ctx.nodes >= limits.max_nodes {
+            break;
+        }
+        if ctx
+            .control
+            .soft_deadline
+            .is_some_and(|d| Instant::now() >= d)
+        {
+            break;
+        }
+        if ctx
+            .control
+            .stop
+            .as_ref()
+            .is_some_and(|f| f.load(Ordering::Relaxed))
+        {
             break;
         }
     }
@@ -532,5 +642,6 @@ pub fn search_iterative(game: &mut Game, limits: Limits) -> SearchResult {
         score,
         nodes: ctx.nodes,
         depth: done,
+        pv,
     }
 }

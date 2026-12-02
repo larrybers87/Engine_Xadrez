@@ -11,6 +11,7 @@ pub mod perft;
 pub mod play;
 pub mod search;
 pub mod types;
+pub mod uci;
 pub mod zobrist;
 
 pub use board::{Board, START_FEN};
