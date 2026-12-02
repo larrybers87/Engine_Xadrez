@@ -21,6 +21,7 @@ Leia antes de qualquer tarefa: `README.md`, `ROADMAP.md`, `docs/02_ARQUITETURA.m
 - Instalação: `pip install -e .[dev]`. Extras: `.[ml]` (PyTorch, numpy), `.[ui]` (PySide6).
 - Testes: `pytest`. Lint: `ruff check src tests tools`. Formatação: `ruff format src tests tools`.
 - Núcleo em **Rust** (`engine/`, crate `xadrez`). Testes: `cargo test`; perft profundo: `cargo test --release -- --ignored`. Perft pela CLI: `cargo run --release -- perft 5` (também `divide` e `perft-batch`).
+- Antes de commits que toquem `engine/`: `cargo fmt --check` e `cargo clippy` limpos, além de `cargo test`.
 - Conferência cruzada Rust × python-chess: `python tools/crosscheck_perft.py --binary target/release/xadrez --positions 500 --depth 3`.
 
 ## Regras de trabalho
