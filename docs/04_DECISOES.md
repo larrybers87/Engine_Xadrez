@@ -74,3 +74,17 @@ Toda posição que a engine encontra é guardada: partidas contra outras engines
 ## D12. Posicionamento de originalidade — adotada
 
 AlphaZero e Leela Chess Zero existem, e uma engine radicalmente nova que compita com elas não é um objetivo realista numa GPU doméstica. O "algo seu" é um conjunto de **hipóteses testáveis** (H1 a H3 em [07_ASSINATURA.md](07_ASSINATURA.md)), cada uma medida por ablação com SPRT. Resultado negativo também é resultado. Não afirmamos ineditismo: a pesquisa não encontrou as combinações, o que não prova que não existam.
+
+## D13. Ambiente Python: conda-forge com Python 3.12 — adotada
+
+O canal `defaults` do conda não oferece mais Python 3.12 (só versões novas) e falhou ao resolver `pip`. Decisão: `environment.yml` usa `channels: [conda-forge]` e `python=3.12`. Motivo da versão: o PyTorch costuma demorar a publicar builds para Pythons novos, e o treino na GPU (Fase 7) depende dele; o Python 3.14 do sistema ficou de fora por esse risco, **não verificado**. Se o conda-forge falhar, o plano B é `uv` com 3.12. Verificado em 02/12/2026: o env cria, `pytest` (16 testes) e `ruff` passam.
+
+## D14. Observatório: painel web local — proposta
+
+**Ideia.** Um painel para ver a engine melhorando: partida ao vivo (tabuleiro, barra de avaliação, lances classificados), curvas de treino e erro por categoria (dado da H1), gráfico do SPRT candidato contra campeão, Elo por ciclo com intervalo de confiança e contadores (nós/s, posições, W/D/L).
+
+**Desenho.** A engine e os scripts de treino só **escrevem** `runs/<id>/events.jsonl` (uma linha JSON por evento, esquema em [08_EVENTOS.md](08_EVENTOS.md)). O painel só **lê** esse arquivo. Assim ele funciona com qualquer versão da engine e permite rever uma corrida antiga. Curvas de treino: TensorBoard pode complementar a partir da Fase 7.
+
+**Formato.** Web local (FastAPI e uma página, com chessground do Lichess), acessível também do celular na mesma rede. O PySide6 da D6 fica para jogar e analisar (Fase 6).
+
+**Por que é proposta.** Muda a D6 (UI só em PySide6). Precisa da sua confirmação. Nada do painel é implementado agora; só o esquema de eventos é definido. Não há o que mostrar antes de existir uma busca que jogue (Fase 3: primeiro autojogo; Fase 7 em diante: treino e SPRT).
