@@ -3,7 +3,7 @@
 mod common;
 
 use common::{espelhar, posicoes_aleatorias, CANONICAS};
-use xadrez::search::{minimax, minimax_opts, search, search_opts, MATE};
+use xadrez::search::{minimax, minimax_opts, minimax_q, search, search_opts, search_q, MATE};
 use xadrez::{perft, Board};
 
 fn board(fen: &str) -> Board {
@@ -29,8 +29,23 @@ fn alpha_beta_igual_ao_minimax_sem_quiescencia_profundidades_1_a_3() {
     }
 }
 
-/// Com quiescência, o minimax de referência (sem poda, sem stand pat que corte) é fatorial
-/// em posições cheias de capturas. Por isso este teste usa só posições com poucas peças.
+/// Com quiescência ilimitada, o minimax de referência (sem poda e sem ordenação) é fatorial
+/// em posições cheias de capturas (passou de 250 s na profundidade 1). Por isso a referência
+/// aqui limita a quiescência a 2 plies de capturas, e a busca com poda recebe o mesmo limite:
+/// confere a poda e a quiescência em posições cheias, nas profundidades 1 a 3.
+#[test]
+fn alpha_beta_igual_ao_minimax_com_quiescencia_limitada_profundidades_1_a_3() {
+    for fen in &variadas() {
+        for depth in 1..=3 {
+            let mut b = board(fen);
+            let esperado = minimax_q(&mut b, depth, 2);
+            let r = search_q(&mut b, depth, 2);
+            assert_eq!(r.score, esperado, "{fen} profundidade {depth}");
+        }
+    }
+}
+
+/// Quiescência ilimitada: só dá para conferir em posições com poucas peças.
 #[test]
 fn alpha_beta_igual_ao_minimax_com_quiescencia_em_posicoes_esparsas() {
     let pecas = |fen: &str| {

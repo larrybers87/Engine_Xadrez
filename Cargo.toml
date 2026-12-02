@@ -6,3 +6,7 @@ resolver = "2"
 opt-level = 3
 lto = true
 codegen-units = 1
+
+# Testes de busca rodam milhões de nós: otimizados, mas com overflow-checks e debug-assertions.
+[profile.test]
+opt-level = 3

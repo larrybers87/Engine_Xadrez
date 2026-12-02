@@ -115,9 +115,16 @@ fn left_king_in_check(board: &Board, mover: crate::types::Color) -> bool {
 }
 
 /// Quiescência com poda. Devolve valor exato quando está dentro da janela (fail-soft).
-fn quiescence(board: &mut Board, ply: i32, mut alpha: i32, beta: i32, nodes: &mut u64) -> i32 {
+fn quiescence(
+    board: &mut Board,
+    ply: i32,
+    mut alpha: i32,
+    beta: i32,
+    qleft: u32,
+    nodes: &mut u64,
+) -> i32 {
     *nodes += 1;
-    if ply >= MAX_PLY {
+    if ply >= MAX_PLY || qleft == 0 {
         return evaluate(board);
     }
     let us = board.side;
@@ -129,7 +136,7 @@ fn quiescence(board: &mut Board, ply: i32, mut alpha: i32, beta: i32, nodes: &mu
         let mut best = -INF;
         for &m in moves.as_slice() {
             let undo = board.make_move(m);
-            let score = -quiescence(board, ply + 1, -beta, -alpha, nodes);
+            let score = -quiescence(board, ply + 1, -beta, -alpha, qleft - 1, nodes);
             board.unmake_move(m, undo);
             if score > best {
                 best = score;
@@ -154,7 +161,7 @@ fn quiescence(board: &mut Board, ply: i32, mut alpha: i32, beta: i32, nodes: &mu
             board.unmake_move(m, undo);
             continue;
         }
-        let score = -quiescence(board, ply + 1, -beta, -alpha, nodes);
+        let score = -quiescence(board, ply + 1, -beta, -alpha, qleft - 1, nodes);
         board.unmake_move(m, undo);
         if score > best {
             best = score;
@@ -168,8 +175,8 @@ fn quiescence(board: &mut Board, ply: i32, mut alpha: i32, beta: i32, nodes: &mu
 }
 
 /// A mesma quiescência, sem poda e sem ordenação: referência para os testes.
-fn quiescence_ref(board: &mut Board, ply: i32) -> i32 {
-    if ply >= MAX_PLY {
+fn quiescence_ref(board: &mut Board, ply: i32, qleft: u32) -> i32 {
+    if ply >= MAX_PLY || qleft == 0 {
         return evaluate(board);
     }
     let us = board.side;
@@ -181,7 +188,7 @@ fn quiescence_ref(board: &mut Board, ply: i32) -> i32 {
         let mut best = -INF;
         for &m in moves.as_slice() {
             let undo = board.make_move(m);
-            best = best.max(-quiescence_ref(board, ply + 1));
+            best = best.max(-quiescence_ref(board, ply + 1, qleft - 1));
             board.unmake_move(m, undo);
         }
         return best;
@@ -195,27 +202,36 @@ fn quiescence_ref(board: &mut Board, ply: i32) -> i32 {
         }
         let undo = board.make_move(m);
         if !left_king_in_check(board, us) {
-            best = best.max(-quiescence_ref(board, ply + 1));
+            best = best.max(-quiescence_ref(board, ply + 1, qleft - 1));
         }
         board.unmake_move(m, undo);
     }
     best
 }
 
+/// Profundidade máxima da quiescência no uso normal (efetivamente ilimitada: vale `MAX_PLY`).
+const QDEPTH_FULL: u32 = MAX_PLY as u32;
+
 /// Minimax sem poda (negamax puro), com quiescência. Referência lenta para os testes.
 pub fn minimax(board: &mut Board, depth: u32) -> i32 {
-    minimax_opts(board, depth, true)
+    minimax_q(board, depth, QDEPTH_FULL)
 }
 
 /// Como `minimax`, mas `quiesce = false` avalia estaticamente no horizonte.
 pub fn minimax_opts(board: &mut Board, depth: u32, quiesce: bool) -> i32 {
-    minimax_ply(board, depth, 0, quiesce)
+    minimax_q(board, depth, if quiesce { QDEPTH_FULL } else { 0 })
 }
 
-fn minimax_ply(board: &mut Board, depth: u32, ply: i32, quiesce: bool) -> i32 {
+/// Minimax cuja quiescência vai no máximo `qdepth` plies de capturas além do horizonte
+/// (0 = avaliação estática). Limitar `qdepth` torna a referência viável em posições cheias.
+pub fn minimax_q(board: &mut Board, depth: u32, qdepth: u32) -> i32 {
+    minimax_ply(board, depth, 0, qdepth)
+}
+
+fn minimax_ply(board: &mut Board, depth: u32, ply: i32, qdepth: u32) -> i32 {
     if depth == 0 {
-        return if quiesce {
-            quiescence_ref(board, ply)
+        return if qdepth > 0 {
+            quiescence_ref(board, ply, qdepth)
         } else {
             evaluate(board)
         };
@@ -227,7 +243,7 @@ fn minimax_ply(board: &mut Board, depth: u32, ply: i32, quiesce: bool) -> i32 {
     let mut best = -INF;
     for &m in moves.as_slice() {
         let undo = board.make_move(m);
-        let score = -minimax_ply(board, depth - 1, ply + 1, quiesce);
+        let score = -minimax_ply(board, depth - 1, ply + 1, qdepth);
         board.unmake_move(m, undo);
         best = best.max(score);
     }
@@ -240,12 +256,12 @@ fn alpha_beta(
     ply: i32,
     mut alpha: i32,
     beta: i32,
-    quiesce: bool,
+    qdepth: u32,
     nodes: &mut u64,
 ) -> i32 {
     if depth == 0 {
-        if quiesce {
-            return quiescence(board, ply, alpha, beta, nodes);
+        if qdepth > 0 {
+            return quiescence(board, ply, alpha, beta, qdepth, nodes);
         }
         *nodes += 1;
         return evaluate(board);
@@ -258,7 +274,7 @@ fn alpha_beta(
     let mut best = -INF;
     for &m in moves.as_slice() {
         let undo = board.make_move(m);
-        let score = -alpha_beta(board, depth - 1, ply + 1, -beta, -alpha, quiesce, nodes);
+        let score = -alpha_beta(board, depth - 1, ply + 1, -beta, -alpha, qdepth, nodes);
         board.unmake_move(m, undo);
         if score > best {
             best = score;
@@ -275,12 +291,17 @@ fn alpha_beta(
 
 /// Busca a profundidade fixa, com quiescência, e devolve o melhor lance.
 pub fn search(board: &mut Board, depth: u32) -> SearchResult {
-    search_opts(board, depth, true)
+    search_q(board, depth, QDEPTH_FULL)
 }
 
-/// Como `search`, mas `quiesce = false` avalia estaticamente no horizonte. Em empate de
-/// valor, fica o primeiro lance na ordem do gerador, o que torna o resultado determinístico.
+/// Como `search`, mas `quiesce = false` avalia estaticamente no horizonte.
 pub fn search_opts(board: &mut Board, depth: u32, quiesce: bool) -> SearchResult {
+    search_q(board, depth, if quiesce { QDEPTH_FULL } else { 0 })
+}
+
+/// Busca com quiescência limitada a `qdepth` plies de capturas (0 = avaliação estática).
+/// Em empate de valor, fica o primeiro lance na ordem do gerador: resultado determinístico.
+pub fn search_q(board: &mut Board, depth: u32, qdepth: u32) -> SearchResult {
     let mut nodes = 1;
     let moves = board.legal_moves();
     if moves.is_empty() {
@@ -291,8 +312,8 @@ pub fn search_opts(board: &mut Board, depth: u32, quiesce: bool) -> SearchResult
         };
     }
     if depth == 0 {
-        let score = if quiesce {
-            quiescence(board, 0, -INF, INF, &mut nodes)
+        let score = if qdepth > 0 {
+            quiescence(board, 0, -INF, INF, qdepth, &mut nodes)
         } else {
             evaluate(board)
         };
@@ -307,7 +328,7 @@ pub fn search_opts(board: &mut Board, depth: u32, quiesce: bool) -> SearchResult
     let mut alpha = -INF;
     for &m in moves.as_slice() {
         let undo = board.make_move(m);
-        let score = -alpha_beta(board, depth - 1, 1, -INF, -alpha, quiesce, &mut nodes);
+        let score = -alpha_beta(board, depth - 1, 1, -INF, -alpha, qdepth, &mut nodes);
         board.unmake_move(m, undo);
         if score > best_score {
             best_score = score;
