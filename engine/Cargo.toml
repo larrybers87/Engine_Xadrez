@@ -1,0 +1,13 @@
+[package]
+name = "xadrez"
+version = "0.0.1"
+edition = "2021"
+description = "Núcleo da engine de xadrez: tabuleiro, lances legais, perft."
+
+[lib]
+name = "xadrez"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xadrez"
+path = "src/main.rs"

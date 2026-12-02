@@ -1,0 +1,378 @@
+//! Tabuleiro: peças, FEN, executar e desfazer lances, hash incremental.
+
+use crate::attacks::{
+    bishop_attacks, pawn_attacks, rook_attacks, KING_ATTACKS, KNIGHT_ATTACKS,
+};
+use crate::types::*;
+use crate::zobrist::ZOBRIST;
+
+pub const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+/// Estado que `make_move` guarda para `unmake_move` restaurar sem recalcular nada.
+pub struct Undo {
+    captured: Option<Piece>,
+    castling: u8,
+    ep: Option<u8>,
+    halfmove: u32,
+    hash: u64,
+}
+
+/// Quais direitos de roque sobrevivem quando um lance toca a casa indicada.
+const fn castle_masks() -> [u8; 64] {
+    let mut m = [15u8; 64];
+    m[0] = 15 & !WHITE_QUEEN_SIDE; // a1
+    m[4] = 15 & !(WHITE_KING_SIDE | WHITE_QUEEN_SIDE); // e1
+    m[7] = 15 & !WHITE_KING_SIDE; // h1
+    m[56] = 15 & !BLACK_QUEEN_SIDE; // a8
+    m[60] = 15 & !(BLACK_KING_SIDE | BLACK_QUEEN_SIDE); // e8
+    m[63] = 15 & !BLACK_KING_SIDE; // h8
+    m
+}
+static CASTLE_MASK: [u8; 64] = castle_masks();
+
+#[derive(Clone)]
+pub struct Board {
+    /// `pieces[cor][tipo]`: um bitboard (64 bits, um por casa) para cada tipo de peça.
+    pub pieces: [[u64; 6]; 2],
+    /// Todas as peças de cada cor.
+    pub occ: [u64; 2],
+    /// A peça em cada casa, para saber rápido "o que está em e4?".
+    pub mailbox: [Option<Piece>; 64],
+    pub side: Color,
+    pub castling: u8,
+    /// Casa de en passant (a casa "atrás" do peão que avançou duas casas).
+    pub ep: Option<u8>,
+    pub halfmove: u32,
+    pub fullmove: u32,
+    pub hash: u64,
+}
+
+impl Board {
+    pub fn empty() -> Board {
+        Board {
+            pieces: [[0; 6]; 2],
+            occ: [0; 2],
+            mailbox: [None; 64],
+            side: Color::White,
+            castling: 0,
+            ep: None,
+            halfmove: 0,
+            fullmove: 1,
+            hash: 0,
+        }
+    }
+
+    pub fn startpos() -> Board {
+        Board::from_fen(START_FEN).expect("FEN inicial é válida")
+    }
+
+    #[inline]
+    pub fn all_occ(&self) -> u64 {
+        self.occ[0] | self.occ[1]
+    }
+
+    #[inline]
+    pub fn piece_on(&self, sq: u8) -> Option<Piece> {
+        self.mailbox[sq as usize]
+    }
+
+    pub fn king_square(&self, color: Color) -> u8 {
+        self.pieces[color.idx()][PieceType::King.idx()].trailing_zeros() as u8
+    }
+
+    /// Coloca uma peça (atualiza bitboards, mailbox e hash).
+    #[inline]
+    fn put(&mut self, p: Piece, sq: u8) {
+        let bit = 1u64 << sq;
+        self.pieces[p.color.idx()][p.kind.idx()] |= bit;
+        self.occ[p.color.idx()] |= bit;
+        self.mailbox[sq as usize] = Some(p);
+        self.hash ^= ZOBRIST.piece[p.color.idx()][p.kind.idx()][sq as usize];
+    }
+
+    #[inline]
+    fn remove(&mut self, p: Piece, sq: u8) {
+        let bit = 1u64 << sq;
+        self.pieces[p.color.idx()][p.kind.idx()] &= !bit;
+        self.occ[p.color.idx()] &= !bit;
+        self.mailbox[sq as usize] = None;
+        self.hash ^= ZOBRIST.piece[p.color.idx()][p.kind.idx()][sq as usize];
+    }
+
+    /// Recalcula o hash do zero. Serve para conferir o hash incremental nos testes.
+    pub fn compute_hash(&self) -> u64 {
+        let mut h = 0u64;
+        for sq in 0..64usize {
+            if let Some(p) = self.mailbox[sq] {
+                h ^= ZOBRIST.piece[p.color.idx()][p.kind.idx()][sq];
+            }
+        }
+        if self.side == Color::Black {
+            h ^= ZOBRIST.side;
+        }
+        h ^= ZOBRIST.castling[self.castling as usize];
+        if let Some(e) = self.ep {
+            h ^= ZOBRIST.ep_file[(e % 8) as usize];
+        }
+        h
+    }
+
+    pub fn from_fen(fen: &str) -> Result<Board, String> {
+        let mut parts = fen.split_whitespace();
+        let placement = parts.next().ok_or("FEN vazia")?;
+        let mut b = Board::empty();
+
+        let ranks: Vec<&str> = placement.split('/').collect();
+        if ranks.len() != 8 {
+            return Err(format!("FEN precisa de 8 fileiras, achei {}", ranks.len()));
+        }
+        for (i, row) in ranks.iter().enumerate() {
+            let rank = 7 - i as u8;
+            let mut file = 0u8;
+            for c in row.chars() {
+                if let Some(d) = c.to_digit(10) {
+                    file += d as u8;
+                } else {
+                    let p = Piece::from_char(c).ok_or(format!("peça inválida '{c}'"))?;
+                    if file > 7 {
+                        return Err("fileira com mais de 8 casas".into());
+                    }
+                    b.put(p, rank * 8 + file);
+                    file += 1;
+                }
+            }
+            if file != 8 {
+                return Err(format!("fileira {} não soma 8 casas", rank + 1));
+            }
+        }
+        for color in [Color::White, Color::Black] {
+            if b.pieces[color.idx()][PieceType::King.idx()].count_ones() != 1 {
+                return Err("cada lado precisa de exatamente um rei".into());
+            }
+        }
+
+        b.side = match parts.next().unwrap_or("w") {
+            "w" => Color::White,
+            "b" => Color::Black,
+            s => return Err(format!("lado a jogar inválido '{s}'")),
+        };
+
+        for c in parts.next().unwrap_or("-").chars() {
+            b.castling |= match c {
+                'K' => WHITE_KING_SIDE,
+                'Q' => WHITE_QUEEN_SIDE,
+                'k' => BLACK_KING_SIDE,
+                'q' => BLACK_QUEEN_SIDE,
+                '-' => 0,
+                _ => return Err(format!("direito de roque inválido '{c}'")),
+            };
+        }
+
+        let ep = parts.next().unwrap_or("-");
+        if ep != "-" {
+            let bytes = ep.as_bytes();
+            if bytes.len() != 2 || !(b'a'..=b'h').contains(&bytes[0]) || !(b'1'..=b'8').contains(&bytes[1]) {
+                return Err(format!("casa de en passant inválida '{ep}'"));
+            }
+            b.ep = Some((bytes[1] - b'1') * 8 + (bytes[0] - b'a'));
+        }
+
+        b.halfmove = parts.next().map_or(Ok(0), |s| s.parse().map_err(|_| "contador de 50 lances inválido"))?;
+        b.fullmove = parts.next().map_or(Ok(1), |s| s.parse().map_err(|_| "número do lance inválido"))?;
+
+        b.hash = b.compute_hash();
+        Ok(b)
+    }
+
+    pub fn to_fen(&self) -> String {
+        let mut s = String::new();
+        for rank in (0..8u8).rev() {
+            let mut empty = 0;
+            for file in 0..8u8 {
+                match self.mailbox[(rank * 8 + file) as usize] {
+                    Some(p) => {
+                        if empty > 0 {
+                            s.push_str(&empty.to_string());
+                            empty = 0;
+                        }
+                        s.push(p.to_char());
+                    }
+                    None => empty += 1,
+                }
+            }
+            if empty > 0 {
+                s.push_str(&empty.to_string());
+            }
+            if rank > 0 {
+                s.push('/');
+            }
+        }
+        s.push(' ');
+        s.push(if self.side == Color::White { 'w' } else { 'b' });
+        s.push(' ');
+        if self.castling == 0 {
+            s.push('-');
+        } else {
+            for (bit, c) in [
+                (WHITE_KING_SIDE, 'K'),
+                (WHITE_QUEEN_SIDE, 'Q'),
+                (BLACK_KING_SIDE, 'k'),
+                (BLACK_QUEEN_SIDE, 'q'),
+            ] {
+                if self.castling & bit != 0 {
+                    s.push(c);
+                }
+            }
+        }
+        s.push(' ');
+        match self.ep {
+            Some(e) => {
+                s.push((b'a' + e % 8) as char);
+                s.push((b'1' + e / 8) as char);
+            }
+            None => s.push('-'),
+        }
+        s.push_str(&format!(" {} {}", self.halfmove, self.fullmove));
+        s
+    }
+
+    /// A casa `sq` é atacada por alguma peça da cor `by`?
+    pub fn is_attacked(&self, sq: u8, by: Color) -> bool {
+        let b = by.idx();
+        let all = self.all_occ();
+        // Um peão da cor `by` ataca `sq` se `sq` está no ataque de um peão da cor oposta colocado em `sq`.
+        if pawn_attacks(by.flip(), sq) & self.pieces[b][PieceType::Pawn.idx()] != 0 {
+            return true;
+        }
+        if KNIGHT_ATTACKS[sq as usize] & self.pieces[b][PieceType::Knight.idx()] != 0 {
+            return true;
+        }
+        if KING_ATTACKS[sq as usize] & self.pieces[b][PieceType::King.idx()] != 0 {
+            return true;
+        }
+        let diag = self.pieces[b][PieceType::Bishop.idx()] | self.pieces[b][PieceType::Queen.idx()];
+        if bishop_attacks(sq, all) & diag != 0 {
+            return true;
+        }
+        let line = self.pieces[b][PieceType::Rook.idx()] | self.pieces[b][PieceType::Queen.idx()];
+        rook_attacks(sq, all) & line != 0
+    }
+
+    pub fn in_check(&self) -> bool {
+        self.is_attacked(self.king_square(self.side), self.side.flip())
+    }
+
+    /// Executa um lance (supõe que é pseudo-legal) e devolve o necessário para desfazê-lo.
+    pub fn make_move(&mut self, m: Move) -> Undo {
+        let us = self.side;
+        let from = m.from;
+        let to = m.to;
+        let piece = self.mailbox[from as usize].expect("lance sem peça na origem");
+        let prev_ep = self.ep;
+
+        let mut undo = Undo {
+            captured: None,
+            castling: self.castling,
+            ep: prev_ep,
+            halfmove: self.halfmove,
+            hash: self.hash,
+        };
+
+        if let Some(e) = self.ep {
+            self.hash ^= ZOBRIST.ep_file[(e % 8) as usize];
+        }
+        self.ep = None;
+
+        // Captura (inclui en passant, em que o peão capturado fica numa casa diferente de `to`).
+        let mut cap_sq = to;
+        if piece.kind == PieceType::Pawn && Some(to) == prev_ep && from % 8 != to % 8 {
+            cap_sq = if us == Color::White { to - 8 } else { to + 8 };
+        }
+        if let Some(c) = self.mailbox[cap_sq as usize] {
+            undo.captured = Some(c);
+            self.remove(c, cap_sq);
+        }
+
+        // Move a peça (ou a peça promovida).
+        self.remove(piece, from);
+        let placed = match m.promo {
+            Some(k) => Piece { color: us, kind: k },
+            None => piece,
+        };
+        self.put(placed, to);
+
+        // Roque: o rei andou duas casas, então movemos também a torre.
+        if piece.kind == PieceType::King && from.abs_diff(to) == 2 {
+            let (rf, rt) = if to > from { (from + 3, from + 1) } else { (from - 4, from - 1) };
+            let rook = Piece { color: us, kind: PieceType::Rook };
+            self.remove(rook, rf);
+            self.put(rook, rt);
+        }
+
+        // Avanço duplo de peão cria a casa de en passant.
+        if piece.kind == PieceType::Pawn && from.abs_diff(to) == 16 {
+            let e = (from + to) / 2;
+            self.ep = Some(e);
+            self.hash ^= ZOBRIST.ep_file[(e % 8) as usize];
+        }
+
+        // Direitos de roque.
+        self.hash ^= ZOBRIST.castling[self.castling as usize];
+        self.castling &= CASTLE_MASK[from as usize] & CASTLE_MASK[to as usize];
+        self.hash ^= ZOBRIST.castling[self.castling as usize];
+
+        if piece.kind == PieceType::Pawn || undo.captured.is_some() {
+            self.halfmove = 0;
+        } else {
+            self.halfmove += 1;
+        }
+        if us == Color::Black {
+            self.fullmove += 1;
+        }
+        self.side = us.flip();
+        self.hash ^= ZOBRIST.side;
+        undo
+    }
+
+    /// Desfaz o último lance. `m` e `undo` devem ser os do `make_move` correspondente.
+    pub fn unmake_move(&mut self, m: Move, undo: Undo) {
+        self.side = self.side.flip();
+        let us = self.side;
+        let from = m.from;
+        let to = m.to;
+
+        let now = self.mailbox[to as usize].expect("unmake sem peça no destino");
+        let original = if m.promo.is_some() {
+            Piece { color: us, kind: PieceType::Pawn }
+        } else {
+            now
+        };
+        self.remove(now, to);
+        self.put(original, from);
+
+        if let Some(c) = undo.captured {
+            let is_ep = original.kind == PieceType::Pawn && Some(to) == undo.ep && from % 8 != to % 8;
+            let cap_sq = if is_ep {
+                if us == Color::White { to - 8 } else { to + 8 }
+            } else {
+                to
+            };
+            self.put(c, cap_sq);
+        }
+
+        if original.kind == PieceType::King && from.abs_diff(to) == 2 {
+            let (rf, rt) = if to > from { (from + 3, from + 1) } else { (from - 4, from - 1) };
+            let rook = Piece { color: us, kind: PieceType::Rook };
+            self.remove(rook, rt);
+            self.put(rook, rf);
+        }
+
+        self.castling = undo.castling;
+        self.ep = undo.ep;
+        self.halfmove = undo.halfmove;
+        self.hash = undo.hash; // sobrescreve os XOR feitos por put/remove acima
+        if us == Color::Black {
+            self.fullmove -= 1;
+        }
+    }
+}
