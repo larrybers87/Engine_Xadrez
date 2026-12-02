@@ -369,3 +369,27 @@ fn iterativo_sempre_completa_a_profundidade_1() {
     assert_eq!(r.depth, 1);
     assert!(r.best.is_some());
 }
+
+// ---- Ordenação de lances (MVV-LVA) na busca principal ----
+
+/// Nós e valor da busca de profundidade 4 **sem** ordenação, medidos em 02/12/2026 no commit
+/// eb30597 (ver docs/medicoes/). A ordenação não pode mudar o valor, e deve cortar nós.
+const SEM_ORDENACAO_PROF4: [(usize, u64, i32); 4] = [
+    (1, 5_026_709, 45),   // Kiwipete
+    (3, 5_274_830, -483), // posição 4
+    (4, 976_629, 518),    // posição 5
+    (5, 3_568_334, 30),   // posição 6
+];
+
+#[test]
+fn ordenacao_corta_pelo_menos_metade_dos_nos_sem_mudar_o_valor() {
+    for (i, nos_antes, valor) in SEM_ORDENACAO_PROF4 {
+        let r = search(&mut board(CANONICAS[i]), 4);
+        assert_eq!(r.score, valor, "{}", CANONICAS[i]);
+        assert!(
+            r.nodes * 2 <= nos_antes,
+            "posição {i}: {} nós contra {nos_antes} sem ordenação",
+            r.nodes
+        );
+    }
+}

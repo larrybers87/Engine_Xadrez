@@ -131,6 +131,58 @@ fn tactical_moves(board: &Board) -> MoveList {
     list
 }
 
+/// Entrega os lances do mais promissor ao menos: o lance `first` (se houver), depois capturas
+/// em ordem MVV-LVA, depois os quietos na ordem do gerador. Seleção preguiçosa: acha o próximo
+/// só quando pedido, porque a maioria dos nós corta antes de usar todos os lances.
+///
+/// A ordem não muda o valor da busca (a poda é exata), só quantos nós ela visita.
+struct MovePicker {
+    moves: MoveList,
+    scores: [i32; 256],
+    next: usize,
+}
+
+impl MovePicker {
+    fn new(board: &Board, moves: MoveList, first: Option<Move>) -> MovePicker {
+        let mut scores = [0i32; 256];
+        for (i, &m) in moves.as_slice().iter().enumerate() {
+            scores[i] = if Some(m) == first {
+                i32::MAX
+            } else if is_tactical(board, m) {
+                CAPTURE_BONUS + mvv_lva(board, m)
+            } else {
+                0
+            };
+        }
+        MovePicker {
+            moves,
+            scores,
+            next: 0,
+        }
+    }
+
+    fn next(&mut self) -> Option<Move> {
+        let n = self.moves.len();
+        if self.next >= n {
+            return None;
+        }
+        let mut best = self.next;
+        for j in self.next + 1..n {
+            if self.scores[j] > self.scores[best] {
+                best = j;
+            }
+        }
+        self.moves.as_mut_slice().swap(self.next, best);
+        self.scores.swap(self.next, best);
+        let m = self.moves.as_slice()[self.next];
+        self.next += 1;
+        Some(m)
+    }
+}
+
+/// Capturas vêm antes de qualquer lance quieto (a nota MVV-LVA é sempre positiva).
+const CAPTURE_BONUS: i32 = 100_000;
+
 /// Depois de `make_move`, o rei de quem jogou ficou em xeque? (lance ilegal)
 fn left_king_in_check(board: &Board, mover: crate::types::Color) -> bool {
     board.is_attacked(board.king_square(mover), mover.flip())
@@ -329,7 +381,8 @@ fn alpha_beta(
         return terminal_score(&game.board, ply);
     }
     let mut best = -INF;
-    for &m in moves.as_slice() {
+    let mut picker = MovePicker::new(&game.board, moves, None);
+    while let Some(m) = picker.next() {
         game.play(m);
         let score = -alpha_beta(game, depth - 1, ply + 1, -beta, -alpha, qdepth, ctx);
         game.undo();
@@ -358,16 +411,12 @@ fn root_search(
     first: Option<Move>,
     ctx: &mut Ctx,
 ) -> Option<(Move, i32)> {
-    let mut moves = game.board.legal_moves();
-    if let Some(f) = first {
-        if let Some(i) = moves.as_slice().iter().position(|&m| m == f) {
-            moves.as_mut_slice().swap(0, i);
-        }
-    }
+    let moves = game.board.legal_moves();
     let mut best_move = moves.as_slice()[0];
     let mut best_score = -INF;
     let mut alpha = -INF;
-    for &m in moves.as_slice() {
+    let mut picker = MovePicker::new(&game.board, moves, first);
+    while let Some(m) = picker.next() {
         game.play(m);
         let score = -alpha_beta(game, depth - 1, 1, -INF, -alpha, qdepth, ctx);
         game.undo();
