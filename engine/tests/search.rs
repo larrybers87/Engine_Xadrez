@@ -4,10 +4,10 @@ mod common;
 
 use common::{espelhar, posicoes_aleatorias, CANONICAS};
 use xadrez::search::{minimax, minimax_opts, minimax_q, search, search_opts, search_q, MATE};
-use xadrez::{perft, Board};
+use xadrez::{perft, Game};
 
-fn board(fen: &str) -> Board {
-    Board::from_fen(fen).unwrap()
+fn board(fen: &str) -> Game {
+    Game::from_fen(fen).unwrap()
 }
 
 fn variadas() -> Vec<String> {
@@ -84,9 +84,9 @@ fn melhor_lance_tem_o_valor_devolvido() {
             let mut b = board(&fen);
             let r = search_opts(&mut b, depth, false);
             let m = r.best.expect("há lances legais");
-            let undo = b.make_move(m);
+            b.play(m);
             let valor = -minimax_opts(&mut b, depth - 1, false);
-            b.unmake_move(m, undo);
+            b.undo();
             // Distância de mate: vista da raiz, o filho está um ply mais longe.
             let esperado = if valor.abs() > MATE - 100 {
                 valor - valor.signum()
@@ -103,7 +103,7 @@ fn poda_visita_menos_nos_que_a_arvore_inteira() {
     let mut b = board(CANONICAS[1]); // Kiwipete
                                      // Sem quiescência: a árvore inteira de profundidade 3 é exatamente a soma dos perft.
     let r = search_opts(&mut b, 3, false);
-    let arvore: u64 = (1..=3).map(|d| perft(&mut b, d)).sum();
+    let arvore: u64 = (1..=3).map(|d| perft(&mut b.board, d)).sum();
     assert!(
         r.nodes < arvore,
         "alpha-beta {} nós contra árvore inteira {}",
@@ -169,9 +169,9 @@ fn mate_e_afogamento_na_raiz() {
 #[test]
 fn busca_e_deterministica_e_nao_altera_o_tabuleiro() {
     let mut b = board(CANONICAS[5]);
-    let antes = (b.to_fen(), b.hash);
+    let antes = (b.board.to_fen(), b.board.hash);
     let a = search(&mut b, 3);
-    assert_eq!((b.to_fen(), b.hash), antes);
+    assert_eq!((b.board.to_fen(), b.board.hash), antes);
     let c = search(&mut b, 3);
     assert_eq!((a.score, a.nodes, a.best), (c.score, c.nodes, c.best));
 }
@@ -213,4 +213,57 @@ fn quiescencia_com_xeque_nao_trava() {
         let c = search(&mut b, 2);
         assert_eq!((a.score, a.nodes), (c.score, c.nodes), "{fen}");
     }
+}
+
+/// A regra dos 50 lances vale dentro da busca: com 99 meios-lances, lance de torre empata.
+#[test]
+fn busca_respeita_a_regra_dos_50_lances() {
+    // Só lance de peão (ou captura) evita o empate no próximo meio-lance.
+    let mut g = board("4k3/8/8/8/8/8/P7/R3K3 w - - 99 80");
+    let r = search(&mut g, 2);
+    let lance = r.best.unwrap().to_uci();
+    assert!(lance == "a2a3" || lance == "a2a4", "escolheu {lance}");
+    assert!(r.score > 400, "valor {}", r.score);
+}
+
+/// Xeque-mate no 100º meio-lance vence a regra dos 50 lances.
+#[test]
+fn mate_vence_a_regra_dos_50_lances() {
+    let mut g = board("6k1/5ppp/8/8/8/8/8/R3K3 w - - 99 80");
+    let r = search(&mut g, 1);
+    assert_eq!(r.score, MATE - 1);
+    assert_eq!(r.best.unwrap().to_uci(), "a1a8");
+}
+
+/// Quem está perdendo escolhe repetir: a posição resultante já ocorreu, então vale 0.
+#[test]
+fn busca_prefere_repeticao_a_perder_uma_dama() {
+    let mut g = board("rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    for m in ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3"] {
+        let mv = g.board.parse_uci(m).unwrap();
+        g.play(mv);
+    }
+    // Pretas jogam: g8f6 repete a posição que já ocorreu depois de 1.Cf3 Cf6.
+    let r = search(&mut g, 1);
+    assert_eq!(r.best.unwrap().to_uci(), "g8f6");
+    assert_eq!(r.score, 0);
+}
+
+/// A raiz não é declarada empate: mesmo repetida, a busca devolve um lance.
+#[test]
+fn raiz_repetida_ainda_devolve_lance() {
+    let mut g = board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    for m in ["g1f3", "g8f6", "f3g1", "f6g8"] {
+        let mv = g.board.parse_uci(m).unwrap();
+        g.play(mv);
+    }
+    assert_eq!(g.repetition_count(), 2);
+    assert!(search(&mut g, 2).best.is_some());
+}
+
+#[test]
+fn material_insuficiente_vale_zero_na_busca() {
+    // Bispo contra rei é empate, apesar dos +330 da avaliação estática.
+    let mut g = board("4k3/8/8/8/8/8/8/3BK3 w - - 0 1");
+    assert_eq!(search(&mut g, 2).score, 0);
 }

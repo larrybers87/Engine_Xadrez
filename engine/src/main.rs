@@ -10,7 +10,7 @@
 use std::io::{self, BufRead, Write};
 use std::time::Instant;
 use xadrez::search::search;
-use xadrez::{perft, perft_divide, Board, START_FEN};
+use xadrez::{perft, perft_divide, Board, Game, START_FEN};
 
 fn usage() -> ! {
     eprintln!("uso: xadrez <perft|divide|perft-batch> <profundidade> [FEN]");
@@ -63,12 +63,12 @@ fn main() {
             println!("\nlances: {}  nós: {total}", rows.len());
         }
         "search" => {
-            let mut board = Board::from_fen(&fen).unwrap_or_else(|e| {
+            let mut game = Game::from_fen(&fen).unwrap_or_else(|e| {
                 eprintln!("FEN inválida: {e}");
                 std::process::exit(2);
             });
             let t = Instant::now();
-            let r = search(&mut board, depth);
+            let r = search(&mut game, depth);
             let secs = t.elapsed().as_secs_f64();
             let best = r.best.map_or("(nenhum)".to_string(), |m| m.to_uci());
             println!(

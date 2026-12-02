@@ -21,11 +21,16 @@
 //! As capturas são tentadas da mais valiosa para a menos valiosa (MVV-LVA: vítima mais
 //! valiosa, atacante menos valioso). Isso não muda o valor, só quantos nós a poda poupa.
 //!
-//! Limitações atuais: sem ordenação de lances na busca principal, sem regras de repetição e
-//! dos 50 lances (o `Board` não guarda histórico; a integração com `Game` vem depois).
+//! # Regras de empate (Fase 2, passo 5)
+//! A busca opera sobre `Game`, que guarda o histórico de posições. Dentro da árvore (ply > 0),
+//! repetição, material insuficiente e regra dos 50 lances valem 0 (ver `draw_score`). A
+//! quiescência não checa isso: captura zera o contador e torna a repetição impossível.
+//!
+//! Limitação atual: sem ordenação de lances na busca principal.
 
 use crate::board::Board;
 use crate::eval::{evaluate, PIECE_VALUE};
+use crate::game::Game;
 use crate::types::{Move, MoveList, PieceType};
 
 /// Valor de um mate no ply 0. Muito acima de qualquer avaliação de material.
@@ -212,46 +217,71 @@ fn quiescence_ref(board: &mut Board, ply: i32, qleft: u32) -> i32 {
 /// Profundidade máxima da quiescência no uso normal (efetivamente ilimitada: vale `MAX_PLY`).
 const QDEPTH_FULL: u32 = MAX_PLY as u32;
 
+/// Empate por regra dentro da árvore (não na raiz): repetição, material insuficiente ou
+/// 50 lances. Devolve `Some(0)` se for empate. Xeque-mate no 100º meio-lance vence a regra
+/// dos 50 lances, então esse caso segue o fluxo normal (a busca acha o mate).
+///
+/// Repetição: basta **uma** ocorrência anterior da posição (a 2ª vez já vale empate). É o
+/// que as engines fazem dentro da busca: se um lado pode repetir, a partida pode ser forçada
+/// a repetir a 3ª vez. Na partida de verdade o árbitro só declara na 3ª (`Game::draw_reason`).
+fn draw_score(game: &mut Game) -> Option<i32> {
+    if game.repetition_count() >= 2 || game.insufficient_material() {
+        return Some(0);
+    }
+    if game.board.halfmove >= 100 {
+        let mate = game.board.in_check() && game.board.legal_moves().is_empty();
+        if !mate {
+            return Some(0);
+        }
+    }
+    None
+}
+
 /// Minimax sem poda (negamax puro), com quiescência. Referência lenta para os testes.
-pub fn minimax(board: &mut Board, depth: u32) -> i32 {
-    minimax_q(board, depth, QDEPTH_FULL)
+pub fn minimax(game: &mut Game, depth: u32) -> i32 {
+    minimax_q(game, depth, QDEPTH_FULL)
 }
 
 /// Como `minimax`, mas `quiesce = false` avalia estaticamente no horizonte.
-pub fn minimax_opts(board: &mut Board, depth: u32, quiesce: bool) -> i32 {
-    minimax_q(board, depth, if quiesce { QDEPTH_FULL } else { 0 })
+pub fn minimax_opts(game: &mut Game, depth: u32, quiesce: bool) -> i32 {
+    minimax_q(game, depth, if quiesce { QDEPTH_FULL } else { 0 })
 }
 
 /// Minimax cuja quiescência vai no máximo `qdepth` plies de capturas além do horizonte
 /// (0 = avaliação estática). Limitar `qdepth` torna a referência viável em posições cheias.
-pub fn minimax_q(board: &mut Board, depth: u32, qdepth: u32) -> i32 {
-    minimax_ply(board, depth, 0, qdepth)
+pub fn minimax_q(game: &mut Game, depth: u32, qdepth: u32) -> i32 {
+    minimax_ply(game, depth, 0, qdepth)
 }
 
-fn minimax_ply(board: &mut Board, depth: u32, ply: i32, qdepth: u32) -> i32 {
+fn minimax_ply(game: &mut Game, depth: u32, ply: i32, qdepth: u32) -> i32 {
+    if ply > 0 {
+        if let Some(d) = draw_score(game) {
+            return d;
+        }
+    }
     if depth == 0 {
         return if qdepth > 0 {
-            quiescence_ref(board, ply, qdepth)
+            quiescence_ref(&mut game.board, ply, qdepth)
         } else {
-            evaluate(board)
+            evaluate(&game.board)
         };
     }
-    let moves = board.legal_moves();
+    let moves = game.board.legal_moves();
     if moves.is_empty() {
-        return terminal_score(board, ply);
+        return terminal_score(&game.board, ply);
     }
     let mut best = -INF;
     for &m in moves.as_slice() {
-        let undo = board.make_move(m);
-        let score = -minimax_ply(board, depth - 1, ply + 1, qdepth);
-        board.unmake_move(m, undo);
+        game.play(m);
+        let score = -minimax_ply(game, depth - 1, ply + 1, qdepth);
+        game.undo();
         best = best.max(score);
     }
     best
 }
 
 fn alpha_beta(
-    board: &mut Board,
+    game: &mut Game,
     depth: u32,
     ply: i32,
     mut alpha: i32,
@@ -259,23 +289,29 @@ fn alpha_beta(
     qdepth: u32,
     nodes: &mut u64,
 ) -> i32 {
+    if ply > 0 {
+        if let Some(d) = draw_score(game) {
+            *nodes += 1;
+            return d;
+        }
+    }
     if depth == 0 {
         if qdepth > 0 {
-            return quiescence(board, ply, alpha, beta, qdepth, nodes);
+            return quiescence(&mut game.board, ply, alpha, beta, qdepth, nodes);
         }
         *nodes += 1;
-        return evaluate(board);
+        return evaluate(&game.board);
     }
     *nodes += 1;
-    let moves = board.legal_moves();
+    let moves = game.board.legal_moves();
     if moves.is_empty() {
-        return terminal_score(board, ply);
+        return terminal_score(&game.board, ply);
     }
     let mut best = -INF;
     for &m in moves.as_slice() {
-        let undo = board.make_move(m);
-        let score = -alpha_beta(board, depth - 1, ply + 1, -beta, -alpha, qdepth, nodes);
-        board.unmake_move(m, undo);
+        game.play(m);
+        let score = -alpha_beta(game, depth - 1, ply + 1, -beta, -alpha, qdepth, nodes);
+        game.undo();
         if score > best {
             best = score;
             if score > alpha {
@@ -290,32 +326,33 @@ fn alpha_beta(
 }
 
 /// Busca a profundidade fixa, com quiescência, e devolve o melhor lance.
-pub fn search(board: &mut Board, depth: u32) -> SearchResult {
-    search_q(board, depth, QDEPTH_FULL)
+pub fn search(game: &mut Game, depth: u32) -> SearchResult {
+    search_q(game, depth, QDEPTH_FULL)
 }
 
 /// Como `search`, mas `quiesce = false` avalia estaticamente no horizonte.
-pub fn search_opts(board: &mut Board, depth: u32, quiesce: bool) -> SearchResult {
-    search_q(board, depth, if quiesce { QDEPTH_FULL } else { 0 })
+pub fn search_opts(game: &mut Game, depth: u32, quiesce: bool) -> SearchResult {
+    search_q(game, depth, if quiesce { QDEPTH_FULL } else { 0 })
 }
 
 /// Busca com quiescência limitada a `qdepth` plies de capturas (0 = avaliação estática).
 /// Em empate de valor, fica o primeiro lance na ordem do gerador: resultado determinístico.
-pub fn search_q(board: &mut Board, depth: u32, qdepth: u32) -> SearchResult {
+/// A raiz nunca é declarada empate: a busca sempre escolhe um lance se houver algum.
+pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
     let mut nodes = 1;
-    let moves = board.legal_moves();
+    let moves = game.board.legal_moves();
     if moves.is_empty() {
         return SearchResult {
             best: None,
-            score: terminal_score(board, 0),
+            score: terminal_score(&game.board, 0),
             nodes,
         };
     }
     if depth == 0 {
         let score = if qdepth > 0 {
-            quiescence(board, 0, -INF, INF, qdepth, &mut nodes)
+            quiescence(&mut game.board, 0, -INF, INF, qdepth, &mut nodes)
         } else {
-            evaluate(board)
+            evaluate(&game.board)
         };
         return SearchResult {
             best: Some(moves.as_slice()[0]),
@@ -327,9 +364,9 @@ pub fn search_q(board: &mut Board, depth: u32, qdepth: u32) -> SearchResult {
     let mut best_score = -INF;
     let mut alpha = -INF;
     for &m in moves.as_slice() {
-        let undo = board.make_move(m);
-        let score = -alpha_beta(board, depth - 1, 1, -INF, -alpha, qdepth, &mut nodes);
-        board.unmake_move(m, undo);
+        game.play(m);
+        let score = -alpha_beta(game, depth - 1, 1, -INF, -alpha, qdepth, &mut nodes);
+        game.undo();
         if score > best_score {
             best_score = score;
             best_move = m;
