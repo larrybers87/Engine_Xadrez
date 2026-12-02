@@ -42,7 +42,9 @@ A pesquisa conclui que RL do zero estilo AlphaZero é inviável numa GPU domést
 2. Autojogo da própria engine com busca de nós fixos, para dados novos e específicos.
 3. Experimentos curtos de RL só como estudo, nas últimas fases.
 
-## D6. UI: PySide6 — adotada
+## D6. UI: PySide6 — adotada (escopo reduzido pela D14)
+
+> **Nota (D14):** o PySide6 passa a cobrir só a tela de **jogar e analisar** (Fase 6). O monitor de corridas (autojogo, treino, SPRT, Elo) é o Observatório web da D14.
 
 PySide6 (licença LGPL) + `chess.svg` + `pyqtgraph`, empacotável com PyInstaller. Alternativa FastAPI + chessground (a biblioteca de tabuleiro do Lichess) fica registrada caso queira acesso por navegador. Tkinter e Streamlit descartados para o produto final.
 
@@ -79,7 +81,7 @@ AlphaZero e Leela Chess Zero existem, e uma engine radicalmente nova que compita
 
 O canal `defaults` do conda não oferece mais Python 3.12 (só versões novas) e falhou ao resolver `pip`. Decisão: `environment.yml` usa `channels: [conda-forge]` e `python=3.12`. Motivo da versão: o PyTorch costuma demorar a publicar builds para Pythons novos, e o treino na GPU (Fase 7) depende dele; o Python 3.14 do sistema ficou de fora por esse risco, **não verificado**. Se o conda-forge falhar, o plano B é `uv` com 3.12. Verificado em 02/12/2026: o env cria, `pytest` (16 testes) e `ruff` passam.
 
-## D14. Observatório: painel web local — proposta
+## D14. Observatório: painel web local — adotada (Larry, 02/12/2026)
 
 **Ideia.** Um painel para ver a engine melhorando: partida ao vivo (tabuleiro, barra de avaliação, lances classificados), curvas de treino e erro por categoria (dado da H1), gráfico do SPRT candidato contra campeão, Elo por ciclo com intervalo de confiança e contadores (nós/s, posições, W/D/L).
 
@@ -87,7 +89,7 @@ O canal `defaults` do conda não oferece mais Python 3.12 (só versões novas) e
 
 **Formato.** Web local (FastAPI e uma página, com chessground do Lichess), acessível também do celular na mesma rede. O PySide6 da D6 fica para jogar e analisar (Fase 6).
 
-**Por que é proposta.** Muda a D6 (UI só em PySide6). Precisa da sua confirmação. Nada do painel é implementado agora; só o esquema de eventos é definido. Não há o que mostrar antes de existir uma busca que jogue (Fase 3: primeiro autojogo; Fase 7 em diante: treino e SPRT).
+**Status.** Adotada. Muda a D6: o PySide6 fica só para jogar e analisar. Nada do painel é implementado ainda; só o esquema de eventos ([08_EVENTOS.md](08_EVENTOS.md)) está definido, e o painel entra na Fase 3, junto do autojogo. Não há o que mostrar antes de existir uma busca que jogue (Fase 3: primeiro autojogo; Fase 7 em diante: treino e SPRT).
 
 ## D15. Avaliação clássica inicial: Simplified Evaluation Function — adotada (provisória)
 

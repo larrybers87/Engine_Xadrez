@@ -34,6 +34,7 @@ Legenda: ☑ feito · ☐ a fazer
 **Entrega:** `uci/` completo (position, go, stop, MultiPV, info), scripts em `tools/` que rodam fastchess e calculam Elo e SPRT.
 **Pronto quando:** `fastchess --compliance` passa e um match de 200 jogos contra uma versão anterior roda sem travar nem jogada ilegal.
 **Aprende:** protocolo de texto, threads, controle de tempo, estatística de matches.
+**Painel (D14):** o Observatório web local (lê `runs/<id>/events.jsonl`, esquema em [docs/08_EVENTOS.md](docs/08_EVENTOS.md)) entra aqui, junto do autojogo: partida ao vivo e contadores primeiro; curvas de treino e SPRT em tempo real quando existirem (Fases 7 e 8).
 **Observação:** a partir daqui toda mudança passa por SPRT.
 
 ## Fase 4. Técnicas de busca, uma por vez (esforço G)
