@@ -29,7 +29,11 @@ pub fn perft_divide(board: &mut Board, depth: u32) -> Vec<(Move, u64)> {
     let mut out = Vec::with_capacity(moves.len());
     for &m in moves.as_slice() {
         let undo = board.make_move(m);
-        let n = if depth <= 1 { 1 } else { perft(board, depth - 1) };
+        let n = if depth <= 1 {
+            1
+        } else {
+            perft(board, depth - 1)
+        };
         board.unmake_move(m, undo);
         out.push((m, n));
     }

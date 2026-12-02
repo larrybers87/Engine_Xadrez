@@ -21,7 +21,11 @@ fn main() {
         usage();
     }
     let depth: u32 = args[1].parse().unwrap_or_else(|_| usage());
-    let fen = if args.len() > 2 { args[2..].join(" ") } else { START_FEN.to_string() };
+    let fen = if args.len() > 2 {
+        args[2..].join(" ")
+    } else {
+        START_FEN.to_string()
+    };
 
     match args[0].as_str() {
         "perft" => {
@@ -33,7 +37,11 @@ fn main() {
             let nodes = perft(&mut board, depth);
             let secs = t.elapsed().as_secs_f64();
             println!("{nodes}");
-            eprintln!("{:.3}s, {:.1} M nós/s", secs, nodes as f64 / secs.max(1e-9) / 1e6);
+            eprintln!(
+                "{:.3}s, {:.1} M nós/s",
+                secs,
+                nodes as f64 / secs.max(1e-9) / 1e6
+            );
         }
         "divide" => {
             let mut board = Board::from_fen(&fen).unwrap_or_else(|e| {

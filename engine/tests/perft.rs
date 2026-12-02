@@ -17,7 +17,11 @@ fn check(fen: &str, expected: &[u64]) {
     let mut board = Board::from_fen(fen).unwrap();
     for (i, &nodes) in expected.iter().enumerate() {
         let depth = (i + 1) as u32;
-        assert_eq!(perft(&mut board, depth), nodes, "{fen} profundidade {depth}");
+        assert_eq!(
+            perft(&mut board, depth),
+            nodes,
+            "{fen} profundidade {depth}"
+        );
     }
 }
 
@@ -54,7 +58,10 @@ fn posicao_6() {
 #[test]
 #[ignore]
 fn profundo_posicao_inicial() {
-    check(START_FEN, &[20, 400, 8_902, 197_281, 4_865_609, 119_060_324]);
+    check(
+        START_FEN,
+        &[20, 400, 8_902, 197_281, 4_865_609, 119_060_324],
+    );
 }
 
 #[test]
@@ -113,17 +120,39 @@ fn walk(board: &mut Board, depth: u32) {
     let moves = board.legal_moves();
     for &m in moves.as_slice() {
         let undo = board.make_move(m);
-        assert_eq!(board.hash, board.compute_hash(), "hash incremental errado após {}", m.to_uci());
+        assert_eq!(
+            board.hash,
+            board.compute_hash(),
+            "hash incremental errado após {}",
+            m.to_uci()
+        );
         walk(board, depth - 1);
         board.unmake_move(m, undo);
-        assert_eq!(board.hash, before_hash, "hash não restaurou após desfazer {}", m.to_uci());
-        assert_eq!(board.to_fen(), before_fen, "posição não restaurou após desfazer {}", m.to_uci());
+        assert_eq!(
+            board.hash,
+            before_hash,
+            "hash não restaurou após desfazer {}",
+            m.to_uci()
+        );
+        assert_eq!(
+            board.to_fen(),
+            before_fen,
+            "posição não restaurou após desfazer {}",
+            m.to_uci()
+        );
     }
 }
 
 #[test]
 fn hash_incremental_e_desfazer() {
-    for (fen, depth) in [(START_FEN, 3), (KIWIPETE, 3), (POS3, 4), (POS4, 3), (POS5, 3), (POS6, 3)] {
+    for (fen, depth) in [
+        (START_FEN, 3),
+        (KIWIPETE, 3),
+        (POS3, 4),
+        (POS4, 3),
+        (POS5, 3),
+        (POS6, 3),
+    ] {
         let mut board = Board::from_fen(fen).unwrap();
         walk(&mut board, depth);
     }
@@ -149,10 +178,14 @@ fn transposicao_gera_mesmo_hash() {
 #[test]
 fn en_passant_roque_e_promocao_pelo_uci() {
     // en passant
-    let mut b = Board::from_fen("rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3").unwrap();
+    let mut b =
+        Board::from_fen("rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3").unwrap();
     let m = b.parse_uci("d4e3").expect("en passant deve ser legal");
     b.make_move(m);
-    assert!(b.piece_on(28).is_none(), "o peão branco de e4 deve ter sido capturado");
+    assert!(
+        b.piece_on(28).is_none(),
+        "o peão branco de e4 deve ter sido capturado"
+    );
     // roque curto
     let mut b = Board::from_fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1").unwrap();
     let m = b.parse_uci("e1g1").expect("roque curto deve ser legal");
@@ -168,7 +201,8 @@ fn en_passant_roque_e_promocao_pelo_uci() {
 #[test]
 fn xeque_mate_e_afogamento_nao_tem_lances() {
     // Mate do louco.
-    let mut b = Board::from_fen("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3").unwrap();
+    let mut b =
+        Board::from_fen("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3").unwrap();
     assert!(b.in_check());
     assert!(b.legal_moves().is_empty());
     // Afogamento.
@@ -230,8 +264,10 @@ fn fen_legitima_continua_aceita() {
 #[test]
 fn hash_ignora_en_passant_sem_captura_possivel() {
     // Depois de 1.e4 nenhum peão preto ataca e3: a casa ep é inútil e não pode mudar o hash.
-    let com_ep = Board::from_fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1").unwrap();
-    let sem_ep = Board::from_fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1").unwrap();
+    let com_ep =
+        Board::from_fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1").unwrap();
+    let sem_ep =
+        Board::from_fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1").unwrap();
     assert_eq!(com_ep.hash, sem_ep.hash);
 
     // O hash incremental (lance e2e4 jogado) precisa concordar com o das FEN.
@@ -251,7 +287,8 @@ fn hash_inclui_en_passant_com_captura_possivel() {
     assert_ne!(com_ep.hash, sem_ep.hash);
 
     // Jogar o lance que cria a casa ep dá o mesmo hash da FEN, e desfazer restaura.
-    let mut b = Board::from_fen("rnbqkbnr/ppp1pppp/8/8/3p4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 3").unwrap();
+    let mut b =
+        Board::from_fen("rnbqkbnr/ppp1pppp/8/8/3p4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 3").unwrap();
     let antes = b.hash;
     let m = b.parse_uci("e2e4").unwrap();
     let undo = b.make_move(m);

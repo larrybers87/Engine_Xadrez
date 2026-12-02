@@ -20,11 +20,24 @@ fn bit(sq: u8) -> u64 {
 
 fn push_pawn_move(list: &mut MoveList, from: u8, to: u8, promo_rank: u8) {
     if to / 8 == promo_rank {
-        for k in [PieceType::Queen, PieceType::Rook, PieceType::Bishop, PieceType::Knight] {
-            list.push(Move { from, to, promo: Some(k) });
+        for k in [
+            PieceType::Queen,
+            PieceType::Rook,
+            PieceType::Bishop,
+            PieceType::Knight,
+        ] {
+            list.push(Move {
+                from,
+                to,
+                promo: Some(k),
+            });
         }
     } else {
-        list.push(Move { from, to, promo: None });
+        list.push(Move {
+            from,
+            to,
+            promo: None,
+        });
     }
 }
 
@@ -51,7 +64,11 @@ impl Board {
                 if from / 8 == start_rank {
                     let two = (one as i8 + dir) as u8;
                     if all & bit(two) == 0 {
-                        list.push(Move { from, to: two, promo: None });
+                        list.push(Move {
+                            from,
+                            to: two,
+                            promo: None,
+                        });
                     }
                 }
             }
@@ -62,13 +79,22 @@ impl Board {
             }
             if let Some(e) = self.ep {
                 if attacks & bit(e) != 0 {
-                    list.push(Move { from, to: e, promo: None });
+                    list.push(Move {
+                        from,
+                        to: e,
+                        promo: None,
+                    });
                 }
             }
         }
 
         // Cavalos, bispos, torres e damas.
-        for kind in [PieceType::Knight, PieceType::Bishop, PieceType::Rook, PieceType::Queen] {
+        for kind in [
+            PieceType::Knight,
+            PieceType::Bishop,
+            PieceType::Rook,
+            PieceType::Queen,
+        ] {
             let mut bb = self.pieces[us.idx()][kind.idx()];
             while bb != 0 {
                 let from = pop_lsb(&mut bb);
@@ -80,7 +106,11 @@ impl Board {
                 };
                 let mut targets = attacks & !own;
                 while targets != 0 {
-                    list.push(Move { from, to: pop_lsb(&mut targets), promo: None });
+                    list.push(Move {
+                        from,
+                        to: pop_lsb(&mut targets),
+                        promo: None,
+                    });
                 }
             }
         }
@@ -89,7 +119,11 @@ impl Board {
         let king = self.king_square(us);
         let mut targets = KING_ATTACKS[king as usize] & !own;
         while targets != 0 {
-            list.push(Move { from: king, to: pop_lsb(&mut targets), promo: None });
+            list.push(Move {
+                from: king,
+                to: pop_lsb(&mut targets),
+                promo: None,
+            });
         }
         self.castling_moves(list, all);
     }
@@ -104,7 +138,10 @@ impl Board {
         if self.castling & (ks_bit | qs_bit) == 0 || self.is_attacked(king_sq, them) {
             return;
         }
-        let rook = Some(Piece { color: us, kind: PieceType::Rook });
+        let rook = Some(Piece {
+            color: us,
+            kind: PieceType::Rook,
+        });
         // Lado do rei: f e g livres, rei não passa por casa atacada, torre em h.
         if self.castling & ks_bit != 0
             && self.mailbox[(king_sq + 3) as usize] == rook
@@ -112,7 +149,11 @@ impl Board {
             && !self.is_attacked(king_sq + 1, them)
             && !self.is_attacked(king_sq + 2, them)
         {
-            list.push(Move { from: king_sq, to: king_sq + 2, promo: None });
+            list.push(Move {
+                from: king_sq,
+                to: king_sq + 2,
+                promo: None,
+            });
         }
         // Lado da dama: b, c e d livres, rei não passa por casa atacada (c, d), torre em a.
         if self.castling & qs_bit != 0
@@ -121,7 +162,11 @@ impl Board {
             && !self.is_attacked(king_sq - 1, them)
             && !self.is_attacked(king_sq - 2, them)
         {
-            list.push(Move { from: king_sq, to: king_sq - 2, promo: None });
+            list.push(Move {
+                from: king_sq,
+                to: king_sq - 2,
+                promo: None,
+            });
         }
     }
 
@@ -144,6 +189,10 @@ impl Board {
     /// Converte "e2e4" ou "e7e8q" no lance legal correspondente.
     pub fn parse_uci(&mut self, text: &str) -> Option<Move> {
         let moves = self.legal_moves();
-        moves.as_slice().iter().copied().find(|m| m.to_uci() == text)
+        moves
+            .as_slice()
+            .iter()
+            .copied()
+            .find(|m| m.to_uci() == text)
     }
 }

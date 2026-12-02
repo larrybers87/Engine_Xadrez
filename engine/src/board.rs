@@ -1,8 +1,6 @@
 //! Tabuleiro: peças, FEN, executar e desfazer lances, hash incremental.
 
-use crate::attacks::{
-    bishop_attacks, pawn_attacks, rook_attacks, KING_ATTACKS, KNIGHT_ATTACKS,
-};
+use crate::attacks::{bishop_attacks, pawn_attacks, rook_attacks, KING_ATTACKS, KNIGHT_ATTACKS};
 use crate::types::*;
 use crate::zobrist::ZOBRIST;
 
@@ -196,13 +194,18 @@ impl Board {
 
         if fields[3] != "-" {
             let bytes = fields[3].as_bytes();
-            if bytes.len() != 2 || !(b'a'..=b'h').contains(&bytes[0]) || !(b'1'..=b'8').contains(&bytes[1]) {
+            if bytes.len() != 2
+                || !(b'a'..=b'h').contains(&bytes[0])
+                || !(b'1'..=b'8').contains(&bytes[1])
+            {
                 return Err(format!("casa de en passant inválida '{}'", fields[3]));
             }
             b.ep = Some((bytes[1] - b'1') * 8 + (bytes[0] - b'a'));
         }
 
-        b.halfmove = fields[4].parse().map_err(|_| "contador de 50 lances inválido")?;
+        b.halfmove = fields[4]
+            .parse()
+            .map_err(|_| "contador de 50 lances inválido")?;
         b.fullmove = fields[5].parse().map_err(|_| "número do lance inválido")?;
 
         b.validate()?;
@@ -243,8 +246,16 @@ impl Board {
             (BLACK_QUEEN_SIDE, Color::Black, 60, 56),
         ] {
             if self.castling & bit != 0
-                && (self.mailbox[king_sq as usize] != Some(Piece { color, kind: PieceType::King })
-                    || self.mailbox[rook_sq as usize] != Some(Piece { color, kind: PieceType::Rook }))
+                && (self.mailbox[king_sq as usize]
+                    != Some(Piece {
+                        color,
+                        kind: PieceType::King,
+                    })
+                    || self.mailbox[rook_sq as usize]
+                        != Some(Piece {
+                            color,
+                            kind: PieceType::Rook,
+                        }))
             {
                 return Err("direito de roque sem rei ou torre na casa de origem".into());
             }
@@ -263,7 +274,11 @@ impl Board {
             }
             if self.mailbox[e as usize].is_some()
                 || self.mailbox[origin as usize].is_some()
-                || self.mailbox[behind as usize] != Some(Piece { color: mover, kind: PieceType::Pawn })
+                || self.mailbox[behind as usize]
+                    != Some(Piece {
+                        color: mover,
+                        kind: PieceType::Pawn,
+                    })
             {
                 return Err("casa de en passant incoerente com os peões".into());
             }
@@ -393,8 +408,15 @@ impl Board {
 
         // Roque: o rei andou duas casas, então movemos também a torre.
         if piece.kind == PieceType::King && from.abs_diff(to) == 2 {
-            let (rf, rt) = if to > from { (from + 3, from + 1) } else { (from - 4, from - 1) };
-            let rook = Piece { color: us, kind: PieceType::Rook };
+            let (rf, rt) = if to > from {
+                (from + 3, from + 1)
+            } else {
+                (from - 4, from - 1)
+            };
+            let rook = Piece {
+                color: us,
+                kind: PieceType::Rook,
+            };
             self.remove(rook, rf);
             self.put(rook, rt);
         }
@@ -435,7 +457,10 @@ impl Board {
 
         let now = self.mailbox[to as usize].expect("unmake sem peça no destino");
         let original = if m.promo.is_some() {
-            Piece { color: us, kind: PieceType::Pawn }
+            Piece {
+                color: us,
+                kind: PieceType::Pawn,
+            }
         } else {
             now
         };
@@ -443,9 +468,14 @@ impl Board {
         self.put(original, from);
 
         if let Some(c) = undo.captured {
-            let is_ep = original.kind == PieceType::Pawn && Some(to) == undo.ep && from % 8 != to % 8;
+            let is_ep =
+                original.kind == PieceType::Pawn && Some(to) == undo.ep && from % 8 != to % 8;
             let cap_sq = if is_ep {
-                if us == Color::White { to - 8 } else { to + 8 }
+                if us == Color::White {
+                    to - 8
+                } else {
+                    to + 8
+                }
             } else {
                 to
             };
@@ -453,8 +483,15 @@ impl Board {
         }
 
         if original.kind == PieceType::King && from.abs_diff(to) == 2 {
-            let (rf, rt) = if to > from { (from + 3, from + 1) } else { (from - 4, from - 1) };
-            let rook = Piece { color: us, kind: PieceType::Rook };
+            let (rf, rt) = if to > from {
+                (from + 3, from + 1)
+            } else {
+                (from - 4, from - 1)
+            };
+            let rook = Piece {
+                color: us,
+                kind: PieceType::Rook,
+            };
             self.remove(rook, rt);
             self.put(rook, rf);
         }

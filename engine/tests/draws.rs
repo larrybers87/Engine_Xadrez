@@ -4,7 +4,10 @@ use xadrez::{DrawReason, Game};
 
 fn jogar(game: &mut Game, lances: &[&str]) {
     for m in lances {
-        let mv = game.board.parse_uci(m).unwrap_or_else(|| panic!("lance ilegal {m}"));
+        let mv = game
+            .board
+            .parse_uci(m)
+            .unwrap_or_else(|| panic!("lance ilegal {m}"));
         game.play(mv);
     }
 }
@@ -45,8 +48,17 @@ fn desfazer_restaura_o_historico() {
 fn lance_irreversivel_zera_a_contagem() {
     // Mesma posição de peças, mas com um avanço de peão no meio: não é repetição.
     let mut g = game(INICIAL);
-    jogar(&mut g, &["g1f3", "g8f6", "e2e4", "e7e5", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"]);
-    assert_eq!(g.repetition_count(), 2, "só vale a partir do último lance irreversível");
+    jogar(
+        &mut g,
+        &[
+            "g1f3", "g8f6", "e2e4", "e7e5", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8",
+        ],
+    );
+    assert_eq!(
+        g.repetition_count(),
+        2,
+        "só vale a partir do último lance irreversível"
+    );
 }
 
 #[test]
@@ -55,9 +67,17 @@ fn so_conta_posicao_com_o_mesmo_lado_a_jogar() {
     jogar(&mut g, &["a1a2", "e8d8", "a2a1"]);
     assert_eq!(g.repetition_count(), 1, "rei preto em d8: posição nova");
     jogar(&mut g, &["d8e8"]);
-    assert_eq!(g.repetition_count(), 2, "voltou à posição inicial, brancas a jogar");
+    assert_eq!(
+        g.repetition_count(),
+        2,
+        "voltou à posição inicial, brancas a jogar"
+    );
     jogar(&mut g, &["a1a2"]);
-    assert_eq!(g.repetition_count(), 2, "é a posição do 1º lance, pretas a jogar");
+    assert_eq!(
+        g.repetition_count(),
+        2,
+        "é a posição do 1º lance, pretas a jogar"
+    );
 }
 
 #[test]
@@ -87,12 +107,16 @@ fn mate_no_centesimo_meio_lance_vence_e_nao_empata() {
 #[test]
 fn material_insuficiente() {
     for fen in [
-        "4k3/8/8/8/8/8/8/4K3 w - - 0 1",   // rei contra rei
-        "4k3/8/8/8/8/8/8/3BK3 w - - 0 1",  // bispo contra rei
-        "4k3/8/8/8/8/8/8/3NK3 w - - 0 1",  // cavalo contra rei
+        "4k3/8/8/8/8/8/8/4K3 w - - 0 1",    // rei contra rei
+        "4k3/8/8/8/8/8/8/3BK3 w - - 0 1",   // bispo contra rei
+        "4k3/8/8/8/8/8/8/3NK3 w - - 0 1",   // cavalo contra rei
         "4kb2/8/8/8/8/8/8/2B1K3 w - - 0 1", // bispos em casas da mesma cor (c1 e f8, escuras)
     ] {
-        assert_eq!(game(fen).draw_reason(), Some(DrawReason::InsufficientMaterial), "{fen}");
+        assert_eq!(
+            game(fen).draw_reason(),
+            Some(DrawReason::InsufficientMaterial),
+            "{fen}"
+        );
     }
     // Bispos em cores opostas (d1 clara, f8 escura) podem dar mate com ajuda do adversário.
     assert_eq!(game("4kb2/8/8/8/8/8/8/3BK3 w - - 0 1").draw_reason(), None);

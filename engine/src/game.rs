@@ -29,7 +29,11 @@ pub struct Game {
 impl Game {
     pub fn new(board: Board) -> Game {
         let hashes = vec![board.hash];
-        Game { board, hashes, played: Vec::new() }
+        Game {
+            board,
+            hashes,
+            played: Vec::new(),
+        }
     }
 
     pub fn from_fen(fen: &str) -> Result<Game, String> {
