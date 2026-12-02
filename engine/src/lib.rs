@@ -4,11 +4,13 @@
 
 pub mod attacks;
 pub mod board;
+pub mod game;
 pub mod movegen;
 pub mod perft;
 pub mod types;
 pub mod zobrist;
 
 pub use board::{Board, START_FEN};
+pub use game::{DrawReason, Game};
 pub use perft::{perft, perft_divide};
 pub use types::{Color, Move, MoveList, Piece, PieceType};
