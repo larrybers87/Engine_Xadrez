@@ -242,7 +242,7 @@ def _play_game(
         spec, eng = white if board.turn == chess.WHITE else black
         t0 = time.perf_counter()
         try:
-            r = eng.play(board, spec.limit(), info=chess.engine.INFO_ALL)
+            r = eng.play(board, spec.limit(), info=chess.engine.INFO_ALL, game=game_id)
         except (chess.engine.EngineError, chess.engine.EngineTerminatedError):
             result = "0-1" if board.turn == chess.WHITE else "1-0"
             reason = "illegal"
