@@ -31,6 +31,7 @@
 use crate::board::Board;
 use crate::eval::{evaluate, PIECE_VALUE};
 use crate::game::Game;
+use crate::tt::{score_from_tt, score_to_tt, Bound, TranspositionTable};
 use crate::types::{Move, MoveList, PieceType, NULL_MOVE};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -54,6 +55,8 @@ pub struct SearchResult {
     pub depth: u32,
     /// Variante principal (linha que a busca espera ser jogada), começando em `best`.
     pub pv: Vec<Move>,
+    /// Ocupação da tabela de transposição em permil (0 se desligada).
+    pub hashfull: u32,
 }
 
 /// Limites do aprofundamento iterativo. Preferimos `max_nodes` a tempo (regra 8 do CLAUDE.md):
@@ -88,6 +91,8 @@ struct Ctx {
     /// Falso na profundidade 1, que sempre completa.
     interruptible: bool,
     control: Control,
+    /// Tabela de transposição (desligada por padrão: tamanho 0).
+    tt: TranspositionTable,
     /// `pv[ply][..pv_len[ply]]`: melhor linha a partir daquele ply.
     pv: Box<[[Move; MAX_PV]; MAX_PV]>,
     pv_len: [usize; MAX_PV + 1],
@@ -102,6 +107,7 @@ impl Ctx {
             tick: 0,
             interruptible: false,
             control: control.clone(),
+            tt: TranspositionTable::disabled(),
             pv: Box::new([[NULL_MOVE; MAX_PV]; MAX_PV]),
             pv_len: [0; MAX_PV + 1],
         }
@@ -451,12 +457,38 @@ fn alpha_beta(
         return 0;
     }
     ctx.nodes += 1;
+    let alpha_orig = alpha;
+    let key = game.board.hash;
+    let mut tt_move = None;
+    if let Some(hit) = ctx.tt.probe(key) {
+        tt_move = hit.mv;
+        let fundo = if ctx.tt.strict_depth {
+            hit.depth as u32 == depth
+        } else {
+            hit.depth as u32 >= depth
+        };
+        if fundo {
+            let v = score_from_tt(hit.score, ply);
+            // Lower/Exact com v >= beta e Upper/Exact com v <= alpha valem para qualquer janela.
+            // Exact dentro da janela só corta fora da variante principal (janela estreita):
+            // cortar ali encurtaria a PV mostrada, pois a TT não guarda a linha inteira.
+            let corta = match hit.bound {
+                Bound::Lower => v >= beta,
+                Bound::Upper => v <= alpha,
+                Bound::Exact => v >= beta || v <= alpha || beta - alpha == 1,
+            };
+            if corta {
+                return v;
+            }
+        }
+    }
     let moves = game.board.legal_moves();
     if moves.is_empty() {
         return terminal_score(&game.board, ply);
     }
     let mut best = -INF;
-    let mut picker = MovePicker::new(&game.board, moves, None);
+    let mut best_move = None;
+    let mut picker = MovePicker::new(&game.board, moves, tt_move);
     while let Some(m) = picker.next() {
         game.play(m);
         let score = -alpha_beta(game, depth - 1, ply + 1, -beta, -alpha, qdepth, ctx);
@@ -466,6 +498,7 @@ fn alpha_beta(
         }
         if score > best {
             best = score;
+            best_move = Some(m);
             if score > alpha {
                 alpha = score;
                 ctx.update_pv(pl, m);
@@ -475,6 +508,19 @@ fn alpha_beta(
             break; // o adversário já tem uma alternativa melhor: este ramo não será escolhido
         }
     }
+    let bound = if best <= alpha_orig {
+        Bound::Upper
+    } else if best >= beta {
+        Bound::Lower
+    } else {
+        Bound::Exact
+    };
+    let mv = if bound == Bound::Upper {
+        None
+    } else {
+        best_move
+    };
+    ctx.tt.store(key, mv, score_to_tt(best, ply), depth, bound);
     best
 }
 
@@ -527,6 +573,7 @@ fn no_move_result(game: &Game, depth: u32) -> SearchResult {
         nodes: 1,
         depth,
         pv: Vec::new(),
+        hashfull: 0,
     }
 }
 
@@ -534,10 +581,29 @@ fn no_move_result(game: &Game, depth: u32) -> SearchResult {
 /// Em empate de valor, fica o primeiro lance na ordem do gerador: resultado determinístico.
 /// A raiz nunca é declarada empate: a busca sempre escolhe um lance se houver algum.
 pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
+    search_q_tt(game, depth, qdepth, &mut TranspositionTable::disabled())
+}
+
+/// Como `search_q`, com tabela de transposição.
+pub fn search_q_tt(
+    game: &mut Game,
+    depth: u32,
+    qdepth: u32,
+    tt: &mut TranspositionTable,
+) -> SearchResult {
     if game.board.legal_moves().is_empty() {
         return no_move_result(game, depth);
     }
     let mut ctx = Ctx::new(&Control::default());
+    ctx.tt = std::mem::take(tt);
+    ctx.tt.new_search();
+    let r = fixed_depth(game, depth, qdepth, &mut ctx);
+    *tt = std::mem::take(&mut ctx.tt);
+    r
+}
+
+fn fixed_depth(game: &mut Game, depth: u32, qdepth: u32, ctx: &mut Ctx) -> SearchResult {
+    let ctx = &mut *ctx;
     if depth == 0 {
         let first = game.board.legal_moves().as_slice()[0];
         let score = if qdepth > 0 {
@@ -551,15 +617,17 @@ pub fn search_q(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
             nodes: ctx.nodes,
             depth,
             pv: vec![first],
+            hashfull: 0,
         };
     }
-    let (best, score) = root_search(game, depth, qdepth, None, &mut ctx).expect("sem limite");
+    let (best, score) = root_search(game, depth, qdepth, None, ctx).expect("sem limite");
     SearchResult {
         best: Some(best),
         score,
         nodes: ctx.nodes,
         depth,
         pv: ctx.pv[0][..ctx.pv_len[0]].to_vec(),
+        hashfull: ctx.tt.hashfull(),
     }
 }
 
@@ -581,10 +649,41 @@ pub fn search_iterative_ctl(
     control: &Control,
     on_depth: &mut dyn FnMut(&SearchResult),
 ) -> SearchResult {
+    search_iterative_tt(
+        game,
+        limits,
+        control,
+        &mut TranspositionTable::disabled(),
+        on_depth,
+    )
+}
+
+/// Como `search_iterative_ctl`, usando (e preenchendo) a tabela de transposição `tt`, que
+/// sobrevive entre buscas da mesma partida. A tabela volta ao dono ao final.
+pub fn search_iterative_tt(
+    game: &mut Game,
+    limits: Limits,
+    control: &Control,
+    tt: &mut TranspositionTable,
+    on_depth: &mut dyn FnMut(&SearchResult),
+) -> SearchResult {
     if game.board.legal_moves().is_empty() {
         return no_move_result(game, 0);
     }
     let mut ctx = Ctx::new(control);
+    ctx.tt = std::mem::take(tt);
+    ctx.tt.new_search();
+    let r = iterative_loop(game, limits, &mut ctx, on_depth);
+    *tt = std::mem::take(&mut ctx.tt);
+    r
+}
+
+fn iterative_loop(
+    game: &mut Game,
+    limits: Limits,
+    ctx: &mut Ctx,
+    on_depth: &mut dyn FnMut(&SearchResult),
+) -> SearchResult {
     let mut best: Option<(Move, i32)> = None;
     let mut pv: Vec<Move> = Vec::new();
     let mut done = 0;
@@ -595,7 +694,7 @@ pub fn search_iterative_ctl(
             limits.max_nodes
         };
         ctx.interruptible = depth > 1;
-        match root_search(game, depth, QDEPTH_FULL, best.map(|b| b.0), &mut ctx) {
+        match root_search(game, depth, QDEPTH_FULL, best.map(|b| b.0), ctx) {
             Some(r) => {
                 best = Some(r);
                 done = depth;
@@ -610,6 +709,7 @@ pub fn search_iterative_ctl(
             nodes: ctx.nodes,
             depth: done,
             pv: pv.clone(),
+            hashfull: ctx.tt.hashfull(),
         });
         // Mate (dado ou sofrido) à distância de `MATE - |score|` plies, já visível nesta
         // profundidade: buscar mais fundo não muda a resposta.
@@ -643,5 +743,6 @@ pub fn search_iterative_ctl(
         nodes: ctx.nodes,
         depth: done,
         pv,
+        hashfull: ctx.tt.hashfull(),
     }
 }
