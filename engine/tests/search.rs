@@ -3,8 +3,31 @@
 mod common;
 
 use common::{espelhar, posicoes_aleatorias, CANONICAS};
-use xadrez::search::{minimax, minimax_opts, minimax_q, search, search_opts, search_q, MATE};
+use xadrez::search::{
+    minimax, minimax_opts, minimax_q, search, search_opts, search_q_ctl, Control, SearchResult,
+    MATE,
+};
+use xadrez::tt::TranspositionTable;
 use xadrez::{perft, Game};
+
+const QFULL: u32 = 64; // = MAX_PLY (quiescência sem limite prático)
+
+/// Busca de profundidade fixa SEM a extensão de xeque. Os minimax de referência não estendem,
+/// então a equivalência de valor só vale com a extensão desligada (ela muda o valor de propósito;
+/// seus testes estão em `xeque.rs`).
+fn sem_ext(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
+    let ctl = Control {
+        no_check_ext: true,
+        ..Control::default()
+    };
+    search_q_ctl(
+        game,
+        depth,
+        qdepth,
+        &mut TranspositionTable::disabled(),
+        &ctl,
+    )
+}
 
 fn board(fen: &str) -> Game {
     Game::from_fen(fen).unwrap()
@@ -23,7 +46,7 @@ fn alpha_beta_igual_ao_minimax_sem_quiescencia_profundidades_1_a_3() {
         for depth in 1..=3 {
             let mut b = board(fen);
             let esperado = minimax_opts(&mut b, depth, false);
-            let r = search_opts(&mut b, depth, false);
+            let r = sem_ext(&mut b, depth, 0);
             assert_eq!(r.score, esperado, "{fen} profundidade {depth}");
         }
     }
@@ -39,7 +62,7 @@ fn alpha_beta_igual_ao_minimax_com_quiescencia_limitada_profundidades_1_a_3() {
         for depth in 1..=3 {
             let mut b = board(fen);
             let esperado = minimax_q(&mut b, depth, 2);
-            let r = search_q(&mut b, depth, 2);
+            let r = sem_ext(&mut b, depth, 2);
             assert_eq!(r.score, esperado, "{fen} profundidade {depth}");
         }
     }
@@ -70,7 +93,7 @@ fn alpha_beta_igual_ao_minimax_com_quiescencia_em_posicoes_esparsas() {
         for depth in 1..=2 {
             let mut b = board(fen);
             let esperado = minimax(&mut b, depth);
-            let r = search(&mut b, depth);
+            let r = sem_ext(&mut b, depth, QFULL);
             assert_eq!(r.score, esperado, "{fen} profundidade {depth}");
         }
     }
@@ -82,7 +105,7 @@ fn melhor_lance_tem_o_valor_devolvido() {
     for fen in posicoes_aleatorias(20, 5) {
         for depth in 1..=3 {
             let mut b = board(&fen);
-            let r = search_opts(&mut b, depth, false);
+            let r = sem_ext(&mut b, depth, 0);
             let m = r.best.expect("há lances legais");
             b.play(m);
             let valor = -minimax_opts(&mut b, depth - 1, false);
