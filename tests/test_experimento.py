@@ -16,6 +16,7 @@ from engine_xadrez.validation.experimento import (
     escrever_relatorio,
     linha_historico,
     parse_blocos,
+    promover,
     parse_decisao_fastchess,
 )
 from engine_xadrez.validation.stats import PentaResult, sprt_llr_penta
@@ -231,3 +232,58 @@ def test_testar_ponta_a_ponta_com_nos_fixos(tmp_path):
     assert evs[0]["type"] == "run_start" and any(e["type"] == "sprt_update" for e in evs)
     assert evs[-1]["type"] == "sprt_result"
     assert [e["seq"] for e in evs] == list(range(len(evs)))
+
+
+def _repo_de_teste(tmp_path: Path) -> Path:
+    def g(*a: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *a],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    g("init", "-q", "-b", "main")
+    (tmp_path / "a.txt").write_text("base\n", encoding="utf-8")
+    g("add", "a.txt")
+    g("commit", "-q", "-m", "base")
+    g("checkout", "-q", "-b", "exp/x")
+    (tmp_path / "a.txt").write_text("da branch\n", encoding="utf-8")
+    g("commit", "-q", "-am", "muda na branch")
+    g("checkout", "-q", "main")
+    return tmp_path
+
+
+def test_promover_recusa_arvore_suja(tmp_path):
+    raiz = _repo_de_teste(tmp_path)
+    (raiz / "a.txt").write_text("sujo\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="suja"):
+        promover(raiz, "exp/x", "feat: x", "x")
+
+
+def test_promover_recusa_fora_da_main(tmp_path):
+    raiz = _repo_de_teste(tmp_path)
+    subprocess.run(["git", "checkout", "-q", "exp/x"], cwd=raiz, check=True)
+    with pytest.raises(SystemExit, match="main"):
+        promover(raiz, "exp/x", "feat: x", "x")
+
+
+def test_promover_com_conflito_deixa_a_main_intacta(tmp_path):
+    raiz = _repo_de_teste(tmp_path)
+    ident = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    (raiz / "a.txt").write_text("da main\n", encoding="utf-8")
+    subprocess.run([*ident, "commit", "-q", "-am", "muda na main"], cwd=raiz, check=True)
+    antes = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=raiz, capture_output=True, text=True, check=True
+    ).stdout
+    with pytest.raises(SystemExit, match="abortada"):
+        promover(raiz, "exp/x", "feat: x", "x")
+    depois = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=raiz, capture_output=True, text=True, check=True
+    ).stdout
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=raiz, capture_output=True, text=True, check=True
+    ).stdout
+    assert antes == depois and status == ""
+    assert (raiz / "a.txt").read_text(encoding="utf-8") == "da main\n"

@@ -786,8 +786,14 @@ def promover(raiz: Path, branch: str, mensagem: str, nome: str) -> str:
         raise SystemExit("promover só roda estando na main")
     if _git(raiz, "status", "--porcelain"):
         raise SystemExit("árvore de trabalho suja: faça commit ou stash antes de promover")
-    _git(raiz, "merge", "--squash", branch)
-    _git(raiz, "commit", "-m", mensagem)
+    try:
+        _git(raiz, "merge", "--squash", branch)
+        _git(raiz, "commit", "-m", mensagem)
+    except subprocess.CalledProcessError as erro:
+        # conflito ou nada a commitar: a árvore estava limpa, então voltar ao HEAD não perde nada
+        subprocess.run(["git", "reset", "--merge"], cwd=raiz, capture_output=True, check=False)
+        detalhe = (erro.stderr or erro.stdout or "").strip()
+        raise SystemExit(f"promoção abortada, main intacta: {detalhe or erro}") from erro
     commit = _git(raiz, "rev-parse", "--short", "HEAD")
     destino = CAMPEOES / f"{nome}.exe"
     build_ref(raiz, "HEAD", destino, raiz / "tools" / "bin" / "trabalho" / "alvo")
