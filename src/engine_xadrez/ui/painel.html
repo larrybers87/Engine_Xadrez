@@ -68,7 +68,26 @@ svg#board { width: 100%; max-width: 560px; height: auto; display: block; border-
 #moves .m.cur { background: var(--acc); color: #fff; }
 #moves .m.rnd { font-style: italic; color: var(--mute); }
 #moves .m.cur.rnd { color: #fff; }
-.warn { color: var(--warn); font-size: 12px; }
+.warn { color: var(--warn); font-size: 12px; margin-top: 6px; }
+/* B, C, D */
+.big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.kv { color: var(--mute); font-size: 12px; }
+.kv b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-weight: 600; font-size: 12px; border: 1px solid; }
+.badge.H1 { color: var(--ok); border-color: var(--ok); } .badge.H0 { color: var(--bad); border-color: var(--bad); }
+.badge.cont { color: var(--mute); border-color: var(--line); }
+svg.chart { width: 100%; height: auto; display: block; margin-top: 6px; }
+svg.chart text { font-size: 11px; fill: var(--mute); }
+.stack { display: flex; height: 14px; border-radius: 4px; overflow: hidden; margin: 6px 0 4px; }
+.stack i { display: block; height: 100%; } .sw { background: var(--ok); } .sd { background: var(--mute); opacity: .6; } .sl { background: var(--bad); }
+.penta { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-items: end; height: 92px; margin-top: 8px; }
+.penta div.col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 11px; color: var(--mute); }
+.penta div.col span.bar { width: 70%; background: var(--acc); border-radius: 3px 3px 0 0; min-height: 1px; }
+.penta div.col b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.dgrid > div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.dgrid .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; } .dgrid .l { font-size: 11px; color: var(--mute); }
 </style>
 </head>
 <body>
@@ -111,9 +130,9 @@ svg#board { width: 100%; max-width: 560px; height: auto; display: block; border-
     <div id="moves"></div>
   </section>
 
-  <section class="card" id="cB"><h2>B · SPRT</h2><div class="placeholder">chega no próximo commit</div></section>
-  <section class="card" id="cC"><h2>C · Placar</h2><div class="placeholder">chega no próximo commit</div></section>
-  <section class="card" id="cD"><h2>D · Contadores</h2><div class="placeholder">chega no próximo commit</div></section>
+  <section class="card" id="cB"><h2>B · SPRT</h2><div id="bBody"></div></section>
+  <section class="card" id="cC"><h2>C · Placar</h2><div id="cBody"></div></section>
+  <section class="card" id="cD"><h2>D · Contadores</h2><div id="dBody"></div></section>
   <section class="card" id="cE"><h2>E · Elo por versão</h2><div class="placeholder">chega em commit posterior</div></section>
 </main>
 
@@ -369,6 +388,85 @@ async function refreshRuns() {
     return runs;
   } catch (e) { setStatus("servidor indisponível"); return []; }
 }
+
+
+/* ---------- B, C, D ---------- */
+const fmt = (x, d = 0) => (x === undefined || x === null || Number.isNaN(x)) ? "—" : x.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const eloOf = s => 400 * Math.log10(s / (1 - s));
+const sgn = (x, d = 0) => (x >= 0 ? "+" : "−") + fmt(Math.abs(x), d);
+
+function pentaStats(c) {               // mesma conta de validation/stats.py (modelo pentanomial)
+  const n = c.reduce((a, b) => a + b, 0); if (!n) return null;
+  let s = 0, ex2 = 0; c.forEach((k, i) => { s += k * i / 4; ex2 += k * (i / 4) ** 2; });
+  s /= n; ex2 /= n; const v = ex2 - s * s, se = Math.sqrt(Math.max(v, 0) / n);
+  const clamp = x => Math.min(1 - 1e-9, Math.max(1e-9, x));
+  return { n, s, v, degenerate: v <= 1e-12,
+    elo: eloOf(clamp(s)), lo: eloOf(clamp(s - 1.96 * se)), hi: eloOf(clamp(s + 1.96 * se)) };
+}
+function lineChart(series, opts) {      // series: [{pts:[[x,y]], color, dash, width}], opts: {w,h,yMin,yMax,hlines,bands,xLabel}
+  const W = opts.w || 600, H = opts.h || 170, L = 40, R = 10, T = 8, B = 20;
+  const xs = series.flatMap(s => s.pts.map(p => p[0])), ys = series.flatMap(s => s.pts.map(p => p[1]));
+  const xMax = Math.max(1, ...xs), xMin = 0;
+  let yMin = Math.min(opts.yMin ?? Infinity, ...ys), yMax = Math.max(opts.yMax ?? -Infinity, ...ys);
+  if (!(yMax > yMin)) { yMax = yMin + 1; }
+  const px = x => L + (x - xMin) / (xMax - xMin) * (W - L - R), py = y => T + (1 - (y - yMin) / (yMax - yMin)) * (H - T - B);
+  let h = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
+  (opts.bands || []).forEach(b => { const y1 = py(Math.min(b.to, yMax)), y2 = py(Math.max(b.from, yMin));
+    if (y2 > y1) h += `<rect x="${L}" y="${y1}" width="${W - L - R}" height="${y2 - y1}" fill="${b.color}" opacity=".10"/>`; });
+  (opts.hlines || []).forEach(l => { const y = py(l.y); h += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${l.color}" stroke-dasharray="5 4" opacity=".8"/><text x="${L - 4}" y="${y + 4}" text-anchor="end">${l.label}</text>`; });
+  h += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/>`;
+  series.forEach(s => { if (!s.pts.length) return;
+    h += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2}"${s.dash ? ' stroke-dasharray="4 3"' : ""} points="${s.pts.map(p => px(p[0]).toFixed(1) + "," + py(p[1]).toFixed(1)).join(" ")}"/>`;
+    const q = s.pts[s.pts.length - 1]; if (s.dot !== false) h += `<circle cx="${px(q[0])}" cy="${py(q[1])}" r="3.5" fill="${s.color}"/>`; });
+  h += `<text x="${W - R}" y="${H - 4}" text-anchor="end">${opts.xLabel || ""}</text>`;
+  return h + "</svg>";
+}
+
+function renderSprt() {
+  const box = $("bBody"), ups = S.sprt.filter(u => u.llr !== undefined);
+  if (!ups.length) { box.innerHTML = `<div class="placeholder">${S.runStart ? "esta corrida não tem SPRT (nenhum evento sprt_update com llr)" : "—"}</div>`; return; }
+  const last = ups[ups.length - 1], lo = last.lower, up = last.upper;
+  const dec = S.sprtResult ? S.sprtResult.decision : (last.llr > up ? "H1" : last.llr < lo ? "H0" : "continue");
+  const txt = { H1: "H1 aceita: ganho confirmado", H0: "H0 aceita: sem ganho", continue: "continua", inconclusive: "inconclusivo (acabou antes de decidir)" }[dec] || dec;
+  const cls = dec === "H1" ? "H1" : dec === "H0" ? "H0" : "cont";
+  const pts = ups.map(u => [u.games / 2, u.llr]);
+  box.innerHTML = `<div class="row"><span class="big">LLR ${fmt(last.llr, 2)}</span><span class="badge ${cls}">${esc(txt)}</span></div>
+    <div class="kv">limites <b>${fmt(lo, 3)}</b> / <b>${fmt(up, 3)}</b> · H0: <b>${last.elo0}</b> Elo · H1: <b>${last.elo1}</b> Elo · α <b>${last.alpha}</b> · β <b>${last.beta}</b> · <b>${fmt(last.games / 2)}</b> pares</div>`
+    + lineChart([{ pts, color: "var(--acc)" }], { yMin: lo * 1.25, yMax: up * 1.25, xLabel: "pares", bands: [{ from: -1e9, to: lo, color: "var(--bad)" }, { from: up, to: 1e9, color: "var(--ok)" }],
+      hlines: [{ y: up, color: "var(--ok)", label: "H1" }, { y: lo, color: "var(--bad)", label: "H0" }, { y: 0, color: "var(--line)", label: "0" }] });
+}
+
+function renderScore() {
+  const box = $("cBody"), ups = S.sprt, cs = S.counters;
+  const u = ups.length ? ups[ups.length - 1] : null, c = cs.length ? cs[cs.length - 1] : null;
+  const src = u && u.wins !== undefined ? { w: u.wins, d: u.draws, l: u.losses, who: u.candidate } : c ? { w: c.wins, d: c.draws, l: c.losses, who: null } : null;
+  if (!src) { box.innerHTML = '<div class="placeholder">sem resultados ainda</div>'; return; }
+  const n = src.w + src.d + src.l || 1, pct = x => (100 * x / n).toFixed(1) + "%";
+  const pts = (src.w + src.d / 2) / n;
+  let h = `<div class="row"><span class="big">${src.w} · ${src.d} · ${src.l}</span><span class="kv">V · E · D de <b>${src.who ? esc(src.who) : "brancas (autojogo)"}</b> em <b>${n}</b> jogos · score <b>${fmt(100 * pts, 1)}%</b></span></div>
+    <div class="stack" title="vitórias / empates / derrotas"><i class="sw" style="width:${pct(src.w)}"></i><i class="sd" style="width:${pct(src.d)}"></i><i class="sl" style="width:${pct(src.l)}"></i></div>`;
+  if (u && Array.isArray(u.penta) && u.penta.length === 5) {
+    const m = Math.max(1, ...u.penta), names = ["LL", "LD", "DD+WL", "WD", "WW"], st = pentaStats(u.penta);
+    h += `<div class="penta">${u.penta.map((k, i) => `<div class="col"><b>${k}</b><span class="bar" style="height:${Math.max(1, 70 * k / m)}px"></span>${names[i]}</div>`).join("")}</div>`;
+    if (st) {
+      h += `<div class="row" style="margin-top:10px"><span class="big">${sgn(st.elo, 1)} Elo</span><span class="kv">IC95 <b>[${sgn(st.lo, 1)}, ${sgn(st.hi, 1)}]</b> · pentanomial, <b>${st.n}</b> pares · diferença contra o adversário, não Elo absoluto</span></div>`;
+      if (st.degenerate) h += `<div class="warn">⚠ IC degenerado: todos os pares iguais; o intervalo NÃO é precisão. Use aberturas variadas ou engines diferentes.</div>`;
+    }
+  } else h += `<div class="kv" style="margin-top:8px">sem pares (a corrida não é um match): pentanomial e Elo não se aplicam.</div>`;
+  box.innerHTML = h;
+}
+
+function renderCounters() {
+  const box = $("dBody"), cs = S.counters, g = S.game && S.games.get(S.game);
+  const c = cs.length ? cs[cs.length - 1] : null, mv = g && S.ply > 0 ? g.moves[S.ply - 1] : null;
+  if (!c && !mv) { box.innerHTML = '<div class="placeholder">sem contadores ainda</div>'; return; }
+  const cell = (v, l) => `<div><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  let h = `<div class="dgrid">${cell(c ? fmt(c.nps) : "—", "nós/s")}${cell(c ? fmt(c.games) : "—", "partidas")}${cell(c ? fmt(c.positions) : "—", "posições (lances)")}
+    ${cell(mv && mv.depth !== undefined ? mv.depth : "—", "profundidade do lance")}${cell(mv && mv.nodes !== undefined ? fmt(mv.nodes) : "—", "nós do lance")}</div>`;
+  if (cs.length > 1) h += lineChart([{ pts: cs.map((x, i) => [i + 1, x.nps]), color: "var(--acc)" }], { h: 110, yMin: 0, xLabel: "amostras (uma por partida)" });
+  box.innerHTML = h;
+}
+document.addEventListener("painel:render", () => { renderSprt(); renderScore(); renderCounters(); });
 
 /* ---------- ligações ---------- */
 $("selRun").onchange = e => loadRun(e.target.value);
