@@ -23,7 +23,7 @@ pub struct Game {
     /// Hash de cada posição desde o início da partida, a atual por último.
     hashes: Vec<u64>,
     /// Lance e estado para desfazer, na mesma ordem em que foram jogados.
-    played: Vec<(Move, Undo)>,
+    played: Vec<(Option<Move>, Undo)>,
 }
 
 impl Game {
@@ -43,13 +43,23 @@ impl Game {
     pub fn play(&mut self, m: Move) {
         let undo = self.board.make_move(m);
         self.hashes.push(self.board.hash);
-        self.played.push((m, undo));
+        self.played.push((Some(m), undo));
+    }
+
+    /// Passa a vez (lance nulo) para o null-move pruning; desfaz-se com `undo`.
+    pub fn play_null(&mut self) {
+        let undo = self.board.make_null();
+        self.hashes.push(self.board.hash);
+        self.played.push((None, undo));
     }
 
     /// Desfaz o último lance jogado. Sem efeito se não há lance a desfazer.
     pub fn undo(&mut self) {
         if let Some((m, undo)) = self.played.pop() {
-            self.board.unmake_move(m, undo);
+            match m {
+                Some(m) => self.board.unmake_move(m, undo),
+                None => self.board.unmake_null(undo),
+            }
             self.hashes.pop();
         }
     }

@@ -364,6 +364,36 @@ impl Board {
         self.is_attacked(self.king_square(self.side), self.side.flip())
     }
 
+    /// "Passa a vez" (lance nulo): só troca o lado a jogar e zera o en passant. Serve ao
+    /// null-move pruning da busca; nunca é um lance de verdade. Não pode ser usado em xeque.
+    pub fn make_null(&mut self) -> Undo {
+        let undo = Undo {
+            captured: None,
+            castling: self.castling,
+            ep: self.ep,
+            halfmove: self.halfmove,
+            hash: self.hash,
+        };
+        if let Some(e) = self.ep {
+            if self.ep_capturable(e, self.side) {
+                self.hash ^= ZOBRIST.ep_file[(e % 8) as usize];
+            }
+        }
+        self.ep = None;
+        self.side = self.side.flip();
+        self.hash ^= ZOBRIST.side;
+        self.halfmove += 1;
+        undo
+    }
+
+    /// Desfaz `make_null`.
+    pub fn unmake_null(&mut self, undo: Undo) {
+        self.side = self.side.flip();
+        self.ep = undo.ep;
+        self.halfmove = undo.halfmove;
+        self.hash = undo.hash;
+    }
+
     /// Executa um lance (supõe que é pseudo-legal) e devolve o necessário para desfazê-lo.
     pub fn make_move(&mut self, m: Move) -> Undo {
         let us = self.side;

@@ -268,6 +268,8 @@ impl Uci {
             soft_deadline: allot.map(|ms| started + Duration::from_millis(ms * 6 / 10)),
             no_pvs: false,
             no_check_ext: false,
+            no_null: false,
+            null_r: None,
         };
         let limits = Limits {
             max_depth: params.depth.unwrap_or(MAX_DEPTH).min(MAX_DEPTH),
