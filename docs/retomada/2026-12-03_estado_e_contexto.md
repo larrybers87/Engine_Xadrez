@@ -200,3 +200,17 @@ Hoje o gargalo é o Larry copiar e colar os dois lados. Ideias levantadas no cha
 - O chat consegue anexar o repositório privado `larrybers87/Engine_Xadrez`? (teste do item 1 acima)
 - O resultado do SSE no navegador real durante um match.
 - `docs/mapa.html` e o artefato do claude.ai estão defasados em relação à Fase 3/4; atualizar? (não é urgente)
+
+## 10. Sessão de 2026-12-03 (tarde): diagnóstico da TT e PVS
+
+**Não enxerguei o Project "Engine_xadrez"** (não há `claude/` no repositório e não tenho ferramenta de Project). Este bloco substitui o `claude/para-chat.md`.
+
+Concluído:
+- Diagnóstico de força da TT, sem aborto da trava de carga (100 pares, 8+0.08, contra a `fase2`): só cortes +63,2 [+25,1, +102,9]; só lance da TT +100,0 [+59,5, +143,2]; completa +205 (115 pares). Relatório `docs/medicoes/2026-12-03_tt_diagnostico.md` (mais `_tt_diag1.md` e `_tt_diag2.md`), na `main` (`f1e0432`).
+- PVS em `exp/pvs` (enviada, 1 commit, `pre-push OK`): janela nula depois do primeiro lance, refeita se melhorar alpha; opção `Control.no_pvs` só para testes. `engine/tests/pvs.rs`: mesmo valor de raiz que sem PVS em 66 posições, profundidades 1 a 4, sem TT e com TT estrita; nós −47% nesse conjunto.
+- SPRT por tempo da PVS contra o campeão `tt` (8+0.08, [0,5], 400 pares): V/E/D 327/204/269, **+25,2 Elo, IC95 [+6,1, +44,5], LLR 1,19 de ±2,94: inconclusivo** (parou no limite de pares). Relatório `docs/medicoes/2026-12-03_pvs.md`. **Não promovida.**
+
+Pendente / perguntas ao Larry:
+- Decidir: estender o SPRT da PVS (mais pares, a partir do mesmo estado) ou aceitar o IC acima de 0 como evidência? Pela regra, só entra com SPRT aceito; não promovi nada.
+- Pendências antigas da seção 6 (MultiPV, inconsistência de nós/s, remedir nós/s) continuam abertas. D16 e botão de treinar: nada feito.
+- Perguntas para o chat: o chat enxerga o repositório privado? (sem resposta).

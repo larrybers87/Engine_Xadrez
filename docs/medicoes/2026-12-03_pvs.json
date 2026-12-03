@@ -1,0 +1,47 @@
+{
+ "nome": "pvs",
+ "data": "2026-12-03",
+ "modo": "tempo",
+ "tc": "8+0.08",
+ "comando": "C:\\xadrez_bin\\exp\\pvs\\fastchess.exe -engine cmd=C:/xadrez_bin/exp/pvs/cand.exe name=cand -engine cmd=C:/xadrez_bin/exp/pvs/camp.exe name=camp -each proto=uci tc=8+0.08 -openings file=C:/xadrez_bin/exp/pvs/8moves_v3.pgn format=pgn order=sequential plies=16 -games 2 -rounds 400 -repeat -concurrency 5 -sprt elo0=0.0 elo1=5.0 alpha=0.05 beta=0.05 model=logistic -report penta=true -ratinginterval 10 -pgnout file=C:/xadrez_bin/exp/pvs/partidas.pgn",
+ "maquina": {
+  "cpu": "Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz",
+  "nucleos_fisicos": 6,
+  "logicos": 12,
+  "so": "Windows 11 (10.0.26300)"
+ },
+ "campeao": {
+  "ref": "tools/bin/campeoes/tt.exe",
+  "commit": "exe:a72242ee",
+  "sha256": "a72242eedb46275d057f762d8540d62fd01ff691071f5a4c2666bebd6fece243"
+ },
+ "candidato": {
+  "ref": "exp/pvs",
+  "commit": "e48af48",
+  "sha256": "ffda1257cfb272f93e0a76b47e95e5ca2b1518f5c8fd0f5e56aedcff82c4046f"
+ },
+ "elo0": 0.0,
+ "elo1": 5.0,
+ "alpha": 0.05,
+ "beta": 0.05,
+ "wins": 327,
+ "draws": 204,
+ "losses": 269,
+ "penta": [
+  33,
+  70,
+  160,
+  80,
+  57
+ ],
+ "decisao": "inconclusivo",
+ "decisao_fastchess": null,
+ "aviso": null,
+ "concurrency": 5,
+ "livro": "8moves_v3 (16 plies)",
+ "fastchess": "fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)",
+ "duracao_s": 3397.6880000000006,
+ "motivo": "PVS com janela nula contra o campeão tt",
+ "nos": null,
+ "estourou_limite": false
+}
