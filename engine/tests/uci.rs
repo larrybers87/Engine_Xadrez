@@ -442,3 +442,74 @@ fn go_enquanto_busca_nao_empilha_e_quit_encerra() {
         thread::sleep(Duration::from_millis(10));
     }
 }
+
+fn campo_info(linha: &str, nome: &str) -> u64 {
+    linha
+        .split_whitespace()
+        .skip_while(|t| *t != nome)
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+/// Busca com nós fixos e devolve (lance, nós da última linha info).
+fn busca_nos(e: &mut Engine, nos: u64) -> (String, u64, u64) {
+    e.send(&format!("go nodes {nos}"));
+    let (lance, lidas) = e.bestmove(S);
+    let info = lidas
+        .iter()
+        .rev()
+        .find(|l| l.starts_with("info depth"))
+        .unwrap();
+    (
+        lance,
+        campo_info(info, "nodes"),
+        campo_info(info, "hashfull"),
+    )
+}
+
+#[test]
+fn opcao_hash_funciona_e_info_traz_hashfull() {
+    let mut e = Engine::start();
+    e.send("uci");
+    let linhas = e.read_until("uciok", S);
+    assert!(
+        linhas
+            .iter()
+            .any(|x| x.starts_with("option name Hash type spin default 16")),
+        "{linhas:?}"
+    );
+    e.send("setoption name Hash value 1");
+    e.send("position startpos");
+    let (lance, _, cheio) = busca_nos(&mut e, 200_000);
+    assert!(e_legal(INICIAL, &lance));
+    assert!(cheio > 0, "hashfull deveria subir com 1 MB e 200 mil nós");
+    // aumentar a tabela esvazia: a mesma busca com 64 MB ocupa menos permil
+    e.send("setoption name Hash value 64");
+    e.send("isready");
+    e.read_until("readyok", S);
+    let (_, _, cheio64) = busca_nos(&mut e, 200_000);
+    assert!(
+        cheio64 < cheio,
+        "{cheio64} (64 MB) deveria ser < {cheio} (1 MB)"
+    );
+    e.quit();
+}
+
+#[test]
+fn ucinewgame_limpa_a_tabela_e_a_busca_se_repete() {
+    let mut e = Engine::start();
+    e.send("position startpos");
+    let a = busca_nos(&mut e, 50_000);
+    // sem limpar, a tabela cheia da busca anterior muda o caminho (menos nós ou outro valor)
+    e.send("ucinewgame");
+    e.send("position startpos");
+    let b = busca_nos(&mut e, 50_000);
+    assert_eq!(
+        (a.0, a.1),
+        (b.0, b.1),
+        "após ucinewgame a busca tem de se repetir igual"
+    );
+    e.quit();
+}

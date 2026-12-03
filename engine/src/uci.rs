@@ -10,7 +10,8 @@
 
 use crate::board::START_FEN;
 use crate::game::Game;
-use crate::search::{search_iterative_ctl, Control, Limits, SearchResult, MATE};
+use crate::search::{search_iterative_tt, Control, Limits, SearchResult, MATE};
+use crate::tt::TranspositionTable;
 use crate::types::Move;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -181,11 +182,12 @@ fn info_line(r: &SearchResult, started: Instant) -> String {
     };
     let pv: Vec<String> = r.pv.iter().map(|m| m.to_uci()).collect();
     format!(
-        "info depth {} score {} nodes {} nps {} time {} pv {}",
+        "info depth {} score {} nodes {} nps {} hashfull {} time {} pv {}",
         r.depth,
         score,
         r.nodes,
         r.nodes * 1000 / ms.max(1),
+        r.hashfull,
         ms,
         pv.join(" ")
     )
@@ -202,6 +204,8 @@ struct Uci {
     out: Out,
     searching: Option<Searching>,
     hash_mb: u32,
+    /// Tabela de transposição, compartilhada com a thread de busca (que a trava enquanto busca).
+    tt: Arc<Mutex<TranspositionTable>>,
     threads: u32,
     overhead_ms: u64,
 }
@@ -268,11 +272,14 @@ impl Uci {
             max_nodes: params.nodes.unwrap_or(u64::MAX),
         };
         let out = self.out.clone();
+        let tt = self.tt.clone();
         let handle = thread::spawn(move || {
             let mut game = game;
-            let res = search_iterative_ctl(&mut game, limits, &control, &mut |r| {
+            let mut tt = tt.lock().unwrap_or_else(|e| e.into_inner());
+            let res = search_iterative_tt(&mut game, limits, &control, &mut tt, &mut |r| {
                 say(&out, &info_line(r, started));
             });
+            drop(tt);
             let line = match res.best {
                 Some(m) => match res.pv.get(1) {
                     Some(p) => format!("bestmove {} ponder {}", m.to_uci(), p.to_uci()),
@@ -300,7 +307,16 @@ impl Uci {
         let value = value_at.map(|v| tokens[v + 1..].join(" "));
         match name.as_str() {
             "hash" | "threads" => match value.as_deref().and_then(|v| v.parse::<u32>().ok()) {
-                Some(v) if name == "hash" => self.hash_mb = v.clamp(1, 4096),
+                Some(v) if name == "hash" => {
+                    self.reap();
+                    if self.searching.is_some() {
+                        self.info_string("Hash ignorado durante a busca");
+                    } else {
+                        self.hash_mb = v.clamp(1, 4096);
+                        let mut tt = self.tt.lock().unwrap_or_else(|e| e.into_inner());
+                        tt.resize(self.hash_mb as usize);
+                    }
+                }
                 Some(v) => self.threads = v.clamp(1, 1),
                 None => self.info_string("valor inválido para a opção"),
             },
@@ -338,6 +354,7 @@ impl Uci {
             Some("ucinewgame") => {
                 self.stop_and_wait();
                 self.position = Position::startpos();
+                self.tt.lock().unwrap_or_else(|e| e.into_inner()).clear();
             }
             Some("position") => {
                 self.reap();
@@ -370,6 +387,7 @@ pub fn run(mut input: impl BufRead, output: Box<dyn Write + Send>) {
         out: Arc::new(Mutex::new(output)),
         searching: None,
         hash_mb: 16,
+        tt: Arc::new(Mutex::new(TranspositionTable::new(16))),
         threads: 1,
         overhead_ms: 10,
     };
