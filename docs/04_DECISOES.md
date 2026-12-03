@@ -96,3 +96,27 @@ O canal `defaults` do conda não oferece mais Python 3.12 (só versões novas) e
 Material (P 100, N 320, B 330, R 500, Q 900) mais tabelas de peça-casa da "Simplified Evaluation Function" de Tomasz Michniewski, Chess Programming Wiki (https://www.chessprogramming.org/Simplified_Evaluation_Function). Em vez da troca binária de tabela do rei, usamos interpolação meio-jogo/final pela fase de material (N=1, B=1, R=2, Q=4; 24 = posição inicial). Implementação em `engine/src/eval.rs`.
 
 **Origem e confiança (regra 5 do CLAUDE.md).** Os números foram digitados de memória e **conferidos por código contra a página em 02/12/2026** (um agente leu a página, e a comparação número a número das 7 tabelas e dos valores de material não achou divergência). Diferenças deliberadas: a página usa rei = 20000 e troca a tabela do rei por regra binária; aqui o rei vale 0 e há interpolação. Licença declarada pelo wiki: CC BY-SA 3.0. São tabelas numéricas curtas, usadas como ponto de partida didático, com a origem registrada aqui e em `eval.rs`; se um dia o projeto for publicado, revisar a compatibilidade com a licença escolhida (D9). Elo desta avaliação: **não medido**; a estimativa da escada (E1) é só hipótese até o SPRT. Serão substituídos por valores ajustados por medição.
+
+## D16. Treinador e controle pelo Observatório — proposta (aguarda aprovação do Larry para a parte de controle)
+
+**Ideia.** Abrir o painel, clicar em "treinar" e o sistema rodar um ciclo contínuo (autojogo, partidas contra o Stockfish e contra outras engines, alternando), mostrar a melhora no fim e manter salvo o "melhor modelo" até então. Desenho detalhado em [09_TREINADOR.md](09_TREINADOR.md). **Nada disto está implementado.**
+
+**Ciclo (antecipa a Fase 8).** gerar dados → treinar/ajustar candidato → SPRT contra o campeão → promover ou descartar, com eventos em `events.jsonl`. Os dados vêm de uma mistura configurável de autojogo, Stockfish em degrau de `UCI_Elo` próximo de 50% de score e outras engines **aprovadas por Larry**. As posições são rotuladas pelo resultado da partida e por avaliação de busca/oráculo, e todas vão para o arquivo de posições (D11).
+
+**Antes e depois da rede.** Antes da Fase 7 não há modelo para treinar: a avaliação é clássica. O ciclo então **ajusta parâmetros**: Texel tuning da avaliação (regressão logística do material e das tabelas contra resultados) e SPSA dos parâmetros da busca. Depois da Fase 7 o mesmo ciclo treina a NNUE. O botão e o painel não mudam.
+
+**Campeão.** Fica em `models/` com manifesto (commit, hash dos dados, configuração, seed, Elo medido e IC), versões antigas preservadas e um ponteiro `champion`. **Nunca se promove sem SPRT aceito.** Perdeu, é descartado, e a rejeição também aparece no painel. Sem esse portão, treinar continuamente costuma piorar a engine sem ninguém notar, e a loss caindo não garante mais Elo.
+
+**Orquestrador.** CLI primeiro (`python -m engine_xadrez.treinador ...`), testável sem navegador. O botão do painel chama o mesmo comando. Etapa de reaproveitamento: o `tools/experimento.py` da Fase 4 é o esqueleto do portão.
+
+**Fases serializadas.** Gerar dados, treinar e medir rodam em sequência, **nunca juntas**: medir força por tempo exige a máquina quieta (D7, docs/05_VALIDACAO.md), e o treino usa CPU e GPU.
+
+**Segurança do botão.** Hoje o Observatório só lê (D14). Um botão que dispara processos abre um risco novo: uma página maliciosa aberta no navegador poderia mandar o servidor local rodar coisas. Salvaguardas obrigatórias:
+- só tarefas de uma **lista fixa**, com parâmetros validados (números em faixa, nomes em lista); nada de comando livre, nada de shell;
+- POST com **token aleatório por sessão** (gerado ao subir o servidor, entregue só à página servida) em cada requisição que muda estado;
+- checagem de `Host` mantida **e** de `Origin`/`Sec-Fetch-Site` nos POST; sem CORS;
+- botão de **parar** que encerra a árvore de processos;
+- limite de duração e de partidas por execução;
+- registro de cada disparo (quem, quando, tarefa, parâmetros).
+
+**Status.** Proposta. A parte de **controle** muda a D14 de "só leitura" para "leitura e controle" e **depende da aprovação do Larry**. O Treinador em linha de comando não depende disso e vem antes.

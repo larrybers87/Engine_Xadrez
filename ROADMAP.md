@@ -52,6 +52,13 @@ Legenda: ☑ feito · ☐ a fazer
 **Pronto quando:** o log de SPRT de cada técnica está em `docs/medicoes/`, e a engine ganha pelo menos 300 Elo sobre a versão da fase 2 em teste de 1.000 jogos.
 **Aprende:** a técnica por trás de cada ganho e a diferença entre estimativa de blog e medição própria.
 **Nota:** D1 já foi decidida (Rust). Medir nós por segundo a cada técnica e comparar com a linha de base de 22,8 M nós/s do perft.
+**Método (Larry, 02/12/2026):** cada técnica em uma branch `exp/`, só entra na `main` com SPRT aceito (rejeição também é registrada). Técnicas que mudam a velocidade (TT, poda, ordenação) são testadas **por tempo**; nós fixos só verificam a lógica. A infraestrutura é `tools/experimento.py`. Limites do SPRT: [0, 10] no começo e depois [0, 5], estimativas do Larry e não medições.
+
+## Treinador v0 (depois da Fase 4; proposta, D16)
+
+**Entrega:** CLI `python -m engine_xadrez.treinador` com o ciclo gerar dados → ajustar candidato → SPRT contra o campeão → promover ou descartar. Antes da rede, ajusta parâmetros: Texel tuning da avaliação e SPSA da busca. Campeão em `models/` com manifesto. Desenho em [docs/09_TREINADOR.md](docs/09_TREINADOR.md).
+**Pronto quando:** um ciclo completo roda sem intervenção, um candidato é rejeitado pelo SPRT e outro é promovido com ganho medido.
+**Depois:** o **botão "treinar" no Observatório** chama o mesmo CLI (depende da aprovação da parte de controle da D16). A NNUE da Fase 7 usa o mesmo ciclo.
 
 ## Fase 5. Camada de análise (esforço M)
 
