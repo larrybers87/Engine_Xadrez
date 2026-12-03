@@ -123,17 +123,41 @@ def test_penta_score_variance_and_elo():
 
 
 def test_penta_llr_example_and_decision():
-    from engine_xadrez.validation.stats import PentaResult, sprt_decision_penta, sprt_llr_penta
+    from engine_xadrez.validation.stats import (
+        PentaResult,
+        sprt_decision_penta,
+        sprt_llr_penta,
+        sprt_llr_penta_normal,
+    )
 
     r = PentaResult(5, 15, 40, 25, 15)
-    assert sprt_llr_penta(r, 0, 5) == pytest.approx(0.7405, abs=1e-3)
+    # Efeito pequeno: a aproximação normal (0,7405, conta à mão) e a exata (MLE) quase coincidem.
+    assert sprt_llr_penta_normal(r, 0, 5) == pytest.approx(0.7405, abs=1e-3)
+    assert sprt_llr_penta(r, 0, 5) == pytest.approx(0.6889, abs=1e-3)
     assert sprt_decision_penta(r, 0, 5) == "continue"
-    # 6x mais pares, mesmo perfil: LLR cresce 6x (4,44) e cruza +2,944
-    big = PentaResult(30, 90, 240, 150, 90)
-    assert sprt_llr_penta(big, 0, 5) == pytest.approx(6 * 0.7405, abs=5e-3)
+    big = PentaResult(30, 90, 240, 150, 90)  # 6x mais pares, mesmo perfil
+    assert sprt_llr_penta(big, 0, 5) == pytest.approx(4.133, abs=2e-3)
     assert sprt_decision_penta(big, 0, 5) == "H1"
     # perfil invertido: H0
     assert sprt_decision_penta(PentaResult(90, 150, 240, 90, 30), 0, 5) == "H0"
+
+
+def test_penta_llr_bate_com_o_fastchess():
+    """Valores de referência: LLR impresso pelo fastchess 1.8.3-alpha (model=logistic, [0,10])
+    para o mesmo pentanomial final (docs/medicoes/2026-12-03_tt*.json)."""
+    from engine_xadrez.validation.stats import PentaResult, sprt_llr_penta
+
+    assert sprt_llr_penta(PentaResult(3, 3, 27, 33, 49), 0, 10) == pytest.approx(2.97, abs=0.01)
+    assert sprt_llr_penta(PentaResult(1, 1, 17, 10, 11), 0, 10) == pytest.approx(0.99, abs=0.01)
+
+
+def test_aproximacao_normal_superestima_com_efeito_grande():
+    """Causa da divergência 6,86 x 2,97 (docs/03_MATEMATICA.md 5.6)."""
+    from engine_xadrez.validation.stats import PentaResult, sprt_llr_penta, sprt_llr_penta_normal
+
+    r = PentaResult(3, 3, 27, 33, 49)
+    assert sprt_llr_penta_normal(r, 0, 10) == pytest.approx(6.86, abs=0.01)
+    assert sprt_llr_penta(r, 0, 10) < 0.5 * sprt_llr_penta_normal(r, 0, 10)
 
 
 def test_penta_symmetric_and_variance_reflects_pair_correlation():
@@ -151,7 +175,10 @@ def test_penta_symmetric_and_variance_reflects_pair_correlation():
     assert PentaResult(0, 10, 80, 10, 0).score_variance == pytest.approx(0.0125)
 
 
-def test_penta_zero_variance_gives_zero_llr():
+def test_penta_sem_variancia_nao_quebra_e_nao_aceita_h1():
     from engine_xadrez.validation.stats import PentaResult, sprt_llr_penta
 
-    assert sprt_llr_penta(PentaResult(0, 0, 50, 0, 0), 0, 5) == 0.0
+    # só empates: como no fastchess, zeros viram 1e-3; o LLR é finito e negativo (favorece H0)
+    llr = sprt_llr_penta(PentaResult(0, 0, 50, 0, 0), 0, 5)
+    assert -2.944 < llr < 0
+    assert sprt_llr_penta(PentaResult(0, 0, 0, 0, 0), 0, 5) == 0.0

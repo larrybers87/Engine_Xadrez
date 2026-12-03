@@ -143,8 +143,58 @@ def elo_with_ci_penta(result: PentaResult, z: float = 1.96) -> tuple[float, floa
     return elo_from_score(s), low, high
 
 
+_PENTA_SCORES = (0.0, 0.25, 0.5, 0.75, 1.0)
+
+
+def _mle_com_media(freq: list[float], scores: tuple[float, ...], s: float) -> list[float]:
+    """Distribuição mais verossímil (máxima verossimilhança) com média `s`.
+
+    Dada a distribuição observada `freq` sobre `scores`, acha a `p` mais próxima dela (em
+    entropia relativa) com E[score] = s. A solução tem a forma p_i = f_i / (1 + θ (a_i - s)),
+    com θ a raiz de sum f_i (a_i - s) / (1 + θ (a_i - s)) = 0 (Van den Bergh, "Comparing the
+    approximations for the generalized log likelihood ratio of a multinomial distribution").
+    A função em θ é decrescente no intervalo permitido, então bissecção resolve.
+    """
+    lo = -1.0 / (scores[-1] - s)
+    hi = -1.0 / (scores[0] - s)
+    margem = 1e-12 * (hi - lo)
+    lo, hi = lo + margem, hi - margem
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        g = sum(f * (a - s) / (1 + mid * (a - s)) for f, a in zip(freq, scores, strict=True))
+        if g > 0:
+            lo = mid
+        else:
+            hi = mid
+    theta = (lo + hi) / 2
+    return [f / (1 + theta * (a - s)) for f, a in zip(freq, scores, strict=True)]
+
+
 def sprt_llr_penta(result: PentaResult, elo0: float, elo1: float) -> float:
-    """LLR aproximado (normal) com a variância por par; mesmos limites do trinomial."""
+    """LLR do SPRT pentanomial pela máxima verossimilhança (a mesma conta do fastchess).
+
+    LLR = N * sum f_i * ln(p1_i / p0_i), onde p_k é a distribuição mais próxima da observada
+    com média igual ao score de `elo_k` (modelo logístico). Contagem zero vira 1e-3, como no
+    fastchess, para não haver log(0). É exata; a aproximação normal anterior
+    (`sprt_llr_penta_normal`) cresce sem limite com o tamanho do efeito (ver
+    docs/03_MATEMATICA.md, seção 5.6).
+    """
+    if result.pairs == 0:
+        return 0.0
+    contagens = [c if c > 0 else 1e-3 for c in result.counts]
+    n = sum(contagens)
+    freq = [c / n for c in contagens]
+    p0 = _mle_com_media(freq, _PENTA_SCORES, score_from_elo(elo0))
+    p1 = _mle_com_media(freq, _PENTA_SCORES, score_from_elo(elo1))
+    return n * sum(f * (math.log(b) - math.log(a)) for f, a, b in zip(freq, p0, p1, strict=True))
+
+
+def sprt_llr_penta_normal(result: PentaResult, elo0: float, elo1: float) -> float:
+    """LLR por aproximação normal com a variância por par (referência histórica, não decide).
+
+    Só vale quando o score observado está perto de s0 e s1: com efeito grande, superestima
+    muito (ver `sprt_llr_penta`).
+    """
     var = result.score_variance
     if var <= 0:
         return 0.0

@@ -121,8 +121,8 @@ def decidir(
 ) -> tuple[str, str | None]:
     """Decisão final e um aviso opcional. O fastchess é quem para o match (regra de parada).
 
-    O nosso LLR (aproximação normal, `validation/stats.py`) é calculado como segunda opinião: se
-    discordar, o aviso registra a margem estreita (já vimos ~6% de diferença entre os dois).
+    O nosso LLR (máxima verossimilhança, igual ao do fastchess; `validation/stats.py`) é calculado como segunda opinião: se
+    discordar, o aviso registra a margem estreita (as duas contas são a mesma máxima verossimilhança).
     """
     ours = sprt_decision_penta(penta, elo0, elo1, alpha, beta)
     llr = sprt_llr_penta(penta, elo0, elo1)
@@ -450,7 +450,7 @@ Data: {r.data}. Decisão: **{r.decisao}**{" (fastchess: " + str(r.decisao_fastch
 | LLR (nosso, pentanomial) | {llr:.2f} (limites {lower:.3f} / {upper:.3f}) |
 | Duração | {r.duracao_s / 60:.1f} min{" (interrompido pelo limite de tempo)" if r.estourou_limite else ""} |
 
-Elo e IC pelo `validation/stats.py`; o fastchess usa o próprio cálculo de LLR (já vimos ~6% de diferença).
+Elo e IC pelo `validation/stats.py`; o nosso LLR usa a mesma conta (máxima verossimilhança) que o fastchess, então os dois devem coincidir; diferença maior que 0,05 merece investigação.
 
 ## Método
 

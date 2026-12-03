@@ -188,7 +188,7 @@ x           0     0,25   0,5        0,75   1
 s    = Σ p_i · x_i                  p_i = contagem_i / N_pares
 var  = Σ p_i · x_i² − s²            variância de UM par
 EP   = sqrt( var / N_pares )
-LLR  = N_pares · (s1 − s0) · (2s − s0 − s1) / (2 · var)     (limites A e B iguais aos do 5.4)
+LLR ≈ N_pares · (s1 − s0) · (2s − s0 − s1) / (2 · var)     (aproximação normal; ver 5.6 antes de usar para decidir)
 ```
 
 **Exemplo.** 100 pares: LL = 5, LD = 15, DD/WL = 40, WD = 25, WW = 15 (200 jogos).
@@ -201,7 +201,32 @@ Elo   = 400 · log10(0,575 / 0,425) = +52,5      IC95: +16,3 a +89,9
 LLR   (H0: 0, H1: +5; s0 = 0,5, s1 = 0,50719) = 100 · 0,00719 · 0,14281 / (2 · 0,069375) = 0,7405  → continua
 ```
 
-Com o mesmo perfil e 6x mais pares (600 pares), o LLR vira 4,44 e cruza +2,944: H1. Se o par fosse uma conta de dois jogos independentes, o IC sairia diferente: a diferença entre as duas contas é a correlação dentro do par, que pode ir nos dois sentidos (com LL e WW em excesso, o trinomial subestima o erro). Por isso a regra do projeto é usar o pentanomial sempre que houver pares.
+Com o mesmo perfil e 6x mais pares (600 pares), o LLR vira 4,44 pela aproximação (4,13 pela conta exata do 5.6) e cruza +2,944: H1. Se o par fosse uma conta de dois jogos independentes, o IC sairia diferente: a diferença entre as duas contas é a correlação dentro do par, que pode ir nos dois sentidos (com LL e WW em excesso, o trinomial subestima o erro). Por isso a regra do projeto é usar o pentanomial sempre que houver pares.
+
+### 5.6 LLR exato (máxima verossimilhança) e por que a aproximação normal não decide
+
+**O problema.** No teste da tabela de transposição (pentanomial [3, 3, 27, 33, 49], limites [0, 10]) o fastchess parou em H1 com LLR 2,97 e a nossa fórmula do 5.5 deu 6,86. No teste de referência (pentanomial [0, 0, 12, 3, 85]) a diferença seria de 2,8 contra 22,4. Não é erro de código: é a fórmula.
+
+**A conta exata.** O LLR é `N · Σ f_i · ln(p1_i / p0_i)`, onde `f_i` é a distribuição observada e `p_k` é a distribuição **mais próxima de `f`** (menor entropia relativa) cuja média é o score de `elo_k`. A solução tem forma fechada a menos de um número θ:
+
+```
+p_i = f_i / (1 + θ · (x_i − s))        θ é a raiz de  Σ f_i (x_i − s) / (1 + θ (x_i − s)) = 0
+```
+
+A função de θ é monótona no intervalo permitido (−1/(x_max − s), −1/(x_min − s)), então bissecção resolve. É o que o fastchess calcula no modelo logístico (Van den Bergh, "Comparing the approximations for the generalized log likelihood ratio of a multinomial distribution"). Contagem zero vira 1e-3 para evitar log(0); WL e DD já estão juntos na mesma categoria.
+
+**Por que a aproximação normal falha.** Ela troca a log-verossimilhança por uma parábola com a variância fixa da amostra. A parábola é boa perto de s0 e s1 e **cresce sem limite** quando o score observado está longe deles, enquanto a verossimilhança real satura (probabilidades não passam de 1; e para mudar a média, o MLE tem de mover massa entre categorias). Medido:
+
+| pentanomial | exato (fastchess) | normal | razão |
+|---|---|---|---|
+| [3, 3, 27, 33, 49], [0, 10] | 2,966 (fastchess: 2,97) | 6,86 | 2,3 |
+| [1, 1, 17, 10, 11], [0, 10] | 0,993 (fastchess: 0,99) | 0,86 | 0,9 |
+| [5, 15, 40, 25, 15], [0, 5] | 0,689 | 0,741 | 1,1 |
+| [30, 90, 240, 150, 90], [0, 5] | 4,13 | 4,44 | 1,1 |
+
+**Limite de validade da aproximação.** Só serve com efeito pequeno (score a poucos pontos de s0 e s1, na prática dentro de algumas dezenas de Elo; limite não medido com precisão): aí erra ~5 a 10% nos casos acima, e foi o que vimos nos testes anteriores (~6%). Com efeito grande ela superestima por fatores de 2 ou mais, e aceitaria H1 cedo demais. Os 6% que vimos antes eram o regime pequeno; não eram a regra.
+
+**Decisão do projeto.** `validation/stats.py::sprt_llr_penta` passa a ser a conta exata, a mesma do fastchess. A aproximação fica como `sprt_llr_penta_normal`, só para estudo. Os testes comparam com valores impressos pelo fastchess (2,97 e 0,99). A decisão do teste da TT não muda (o fastchess já usava a conta exata).
 
 ## 6. Referência: PUCT (só para entender o AlphaZero)
 
