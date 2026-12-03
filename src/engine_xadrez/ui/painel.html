@@ -143,6 +143,9 @@ table.hist th { color: var(--mute); font-weight: 600; }
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+// erros de JS aparecem na barra de status em vez de sumirem no console
+window.addEventListener("error", e => { const s = document.getElementById("status"); if (s) { s.textContent = "erro JS: " + e.message; s.className = "pill"; } });
+window.addEventListener("unhandledrejection", e => { const s = document.getElementById("status"); if (s) { s.textContent = "erro JS: " + (e.reason && e.reason.message || e.reason); s.className = "pill"; } });
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 // U+FE0E força a apresentação em texto (sem ela o Windows desenha o peão preto como emoji)
 const GLYPH = { k: "♚︎", q: "♛︎", r: "♜︎", b: "♝︎", n: "♞︎", p: "♟︎" };
@@ -194,7 +197,7 @@ async function loadRun(id) {
   let more = true;
   while (more) {
     const r = await fetch(`/api/runs/${encodeURIComponent(id)}/events?from=${S.nextSeq}&limit=20000`);
-    if (!r.ok) { setStatus("erro " + r.status); return; }
+    if (!r.ok) { renderAll(); setStatus(r.status === 404 ? "corrida não encontrada" : "erro " + r.status); return; }
     const d = await r.json();
     d.events.forEach(ingest);
     S.badLines = d.bad_lines; more = d.more;
@@ -204,8 +207,10 @@ async function loadRun(id) {
   setStatus();
   renderAll();
 }
+// ?snapshot=1: não abre a conexão SSE (só para capturas de tela headless, que esperam a rede ficar ociosa)
+const NO_STREAM = new URLSearchParams(location.search).get("snapshot") === "1";
 function openStream() {
-  if (S.es || !S.run) return;
+  if (S.es || !S.run || NO_STREAM) return;
   S.es = new EventSource(`/api/runs/${encodeURIComponent(S.run)}/stream?from=${S.nextSeq}`);
   S.es.onmessage = m => { try { ingest(JSON.parse(m.data)); } catch (e) { return; } scheduleRender(true); };
   S.es.onerror = () => setStatus("conexão perdida; tentando de novo…");
@@ -397,7 +402,7 @@ async function refreshRuns() {
 /* ---------- B, C, D ---------- */
 const fmt = (x, d = 0) => (x === undefined || x === null || Number.isNaN(x)) ? "—" : x.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const eloOf = s => 400 * Math.log10(s / (1 - s));
-const sgn = (x, d = 0) => (x >= 0 ? "+" : "−") + fmt(Math.abs(x), d);
+const sgn = (x, d = 0) => !Number.isFinite(x) ? (x > 0 ? "+∞" : "−∞") : (x >= 0 ? "+" : "−") + fmt(Math.abs(x), d);
 
 function pentaStats(c) {               // mesma conta de validation/stats.py (modelo pentanomial)
   const n = c.reduce((a, b) => a + b, 0); if (!n) return null;
@@ -405,7 +410,9 @@ function pentaStats(c) {               // mesma conta de validation/stats.py (mo
   s /= n; ex2 /= n; const v = ex2 - s * s, se = Math.sqrt(Math.max(v, 0) / n);
   const clamp = x => Math.min(1 - 1e-9, Math.max(1e-9, x));
   return { n, s, v, degenerate: v <= 1e-12,
-    elo: eloOf(clamp(s)), lo: eloOf(clamp(s - 1.96 * se)), hi: eloOf(clamp(s + 1.96 * se)) };
+    // placar de 0% ou 100% não tem Elo finito (o clamp daria ±3600, que parece medida)
+    elo: s < 1e-6 ? -Infinity : s > 1 - 1e-6 ? Infinity : eloOf(s),
+    lo: s - 1.96 * se < 1e-6 ? -Infinity : eloOf(clamp(s - 1.96 * se)), hi: s + 1.96 * se > 1 - 1e-6 ? Infinity : eloOf(clamp(s + 1.96 * se)) };
 }
 function lineChart(series, opts) {      // series: [{pts:[[x,y]], color, dash, width}], opts: {w,h,yMin,yMax,hlines,bands,xLabel}
   const W = opts.w || 600, H = opts.h || 170, L = 40, R = 10, T = 8, B = 20;

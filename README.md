@@ -35,6 +35,26 @@ Fases 0 e 1 prontas. O núcleo em **Rust** (`engine/`) gera lances legais e pass
 
 Fase 2 quase pronta: avaliação clássica, alpha-beta com quiescência, aprofundamento iterativo e partida no terminal (`cargo run --release -- play-random 100 20000`: 100 vitórias de 100 contra um jogador aleatório). O UCI, a UI e o treino da rede ainda **não existem**, e a força em Elo não foi medida. Ver [ROADMAP.md](ROADMAP.md).
 
+## Observatório (painel local)
+
+Painel web de **somente leitura** que mostra o que está nas pastas `runs/<id>/events.jsonl` (esquema em [docs/08_EVENTOS.md](docs/08_EVENTOS.md)): partida ao vivo ou em reprodução, SPRT, placar com Elo e IC, contadores e Elo por versão. Funciona sem internet e sem bibliotecas externas.
+
+```powershell
+# 1) gere dados (qualquer um dos dois; cada um cria runs/<id>/)
+.	argetelease­rez.exe selfplay 20 4000 7 --run-id meu-selfplay
+python tools/match.py --a .	argetelease­rez.exe --b .	argetelease­rez.exe `
+  --nodes-a 6000 --nodes-b 3000 --openings toolsinooks\8moves_v3.pgn --plies 16 `
+  --no-shuffle --pairs 60 --sprt 0 20 --run-id meu-match
+
+# 2) abra o painel (só escuta em 127.0.0.1)
+python -m engine_xadrez.ui.observatorio            # http://127.0.0.1:8765/
+python -m engine_xadrez.ui.observatorio --port 9000 --runs runs
+```
+
+Escolha a corrida no topo. **Ao vivo** acompanha o fim do arquivo (rode o match em outro terminal e veja crescer); **Reprodução** toca o que já foi gravado, de 0,5× a 10×. Atalhos: ← → Home End, espaço (tocar/pausar), F (girar). Capturas: [selfplay](docs/img/observatorio_selfplay.png), [match com SPRT](docs/img/observatorio_match_sprt.png), [ao vivo](docs/img/observatorio_ao_vivo.png).
+
+Segurança: só `127.0.0.1`, recusa `Host` que não seja `127.0.0.1`/`localhost` (DNS rebinding), sem CORS, só GET, só lê `runs/*/events.jsonl`.
+
 ## Instalação (Windows + Anaconda)
 
 ```powershell
