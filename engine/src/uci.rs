@@ -312,9 +312,19 @@ impl Uci {
                     if self.searching.is_some() {
                         self.info_string("Hash ignorado durante a busca");
                     } else {
-                        self.hash_mb = v.clamp(1, 4096);
-                        let mut tt = self.tt.lock().unwrap_or_else(|e| e.into_inner());
-                        tt.resize(self.hash_mb as usize);
+                        let mb = v.clamp(1, 4096);
+                        let ok = self
+                            .tt
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .resize(mb as usize);
+                        if ok {
+                            self.hash_mb = mb;
+                        } else {
+                            self.info_string(
+                                "sem memória para esse Hash; tamanho anterior mantido",
+                            );
+                        }
                     }
                 }
                 Some(v) => self.threads = v.clamp(1, 1),

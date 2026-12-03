@@ -110,11 +110,20 @@ impl TranspositionTable {
         TranspositionTable::new(0)
     }
 
-    /// Redimensiona (e zera). `mb = 0` desliga.
-    pub fn resize(&mut self, mb: usize) {
-        let n = mb * 1024 * 1024 / ENTRY_BYTES;
-        self.entries = vec![Entry::EMPTY; n];
+    /// Redimensiona (e zera). `mb = 0` desliga. Devolve `false`, sem mexer na tabela atual,
+    /// se não há memória para `mb` megabytes (em vez de abortar o processo).
+    pub fn resize(&mut self, mb: usize) -> bool {
+        let Some(n) = mb.checked_mul(1024 * 1024).map(|bytes| bytes / ENTRY_BYTES) else {
+            return false;
+        };
+        let mut novo: Vec<Entry> = Vec::new();
+        if novo.try_reserve_exact(n).is_err() {
+            return false;
+        }
+        novo.resize(n, Entry::EMPTY);
+        self.entries = novo;
         self.age = 0;
+        true
     }
 
     pub fn clear(&mut self) {
@@ -370,6 +379,19 @@ mod tests {
         t.store(k, None, -9, 6, Bound::Upper);
         let h = t.probe(k).unwrap();
         assert_eq!((h.mv, h.depth, h.bound), (Some(mv(1, 18)), 6, Bound::Upper));
+    }
+
+    #[test]
+    fn resize_impossivel_nao_aborta_e_mantem_a_tabela() {
+        let mut t = TranspositionTable::new(1);
+        t.store(5 << 40, None, 1, 1, Bound::Exact);
+        assert!(!t.resize(usize::MAX / (1024 * 1024))); // pede ~16 exabytes
+        assert!(!t.resize(usize::MAX)); // overflow na conta de bytes
+        assert!(
+            t.probe(5 << 40).is_some(),
+            "a tabela antiga tem de continuar"
+        );
+        assert!(t.resize(2));
     }
 
     #[test]

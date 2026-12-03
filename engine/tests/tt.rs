@@ -145,3 +145,60 @@ fn tt_reduz_nos_no_aprofundamento() {
     eprintln!("nós sem TT {} com TT {}", sem.nodes, com.nodes);
     assert!(com.nodes < sem.nodes);
 }
+
+/// Joga lances em UCI a partir da FEN, para criar histórico (e repetições) na `Game`.
+fn com_historico(fen: &str, lances: &[&str]) -> Game {
+    let mut g = game(fen);
+    for u in lances {
+        let m = g
+            .board
+            .legal_moves()
+            .as_slice()
+            .iter()
+            .copied()
+            .find(|m| m.to_uci() == *u)
+            .unwrap_or_else(|| panic!("lance {u} ilegal"));
+        g.play(m);
+    }
+    g
+}
+
+#[test]
+fn repeticao_com_historico_nao_diverge_com_a_tt_estrita() {
+    // Finais com lances reversíveis: a raiz já tem posições repetidas no histórico, e dentro
+    // da árvore há empates por repetição. A TT guarda valores que podem ter dependido do
+    // caminho (um filho valia 0 por repetição); o teste mede se isso muda o valor da raiz.
+    let casos: [(&str, &[&str]); 3] = [
+        (
+            "6k1/5pp1/8/8/8/8/5PP1/3R2K1 w - - 0 1",
+            &["d1d2", "g8h8", "d2d1", "h8g8"],
+        ),
+        (
+            "7k/8/8/8/8/8/7r/K7 w - - 0 1",
+            &["a1b1", "h8g8", "b1a1", "g8h8"],
+        ),
+        (
+            "4k3/8/8/8/q7/8/8/4K2R w - - 0 1",
+            &["h1h2", "e8d8", "h2h1", "d8e8"],
+        ),
+    ];
+    let mut divergencias = Vec::new();
+    for (fen, lances) in casos {
+        for depth in 1..=6 {
+            let sem = search(&mut com_historico(fen, lances), depth);
+            let mut tt = TranspositionTable::new(16);
+            tt.strict_depth = true;
+            let com = search_q_tt(&mut com_historico(fen, lances), depth, 64, &mut tt);
+            if com.score != sem.score {
+                divergencias.push(format!(
+                    "{fen} d{depth}: sem {} com {}",
+                    sem.score, com.score
+                ));
+            }
+        }
+    }
+    eprintln!("divergências por repetição: {divergencias:?}");
+    // Nestes 3 finais (18 comparações) não houve divergência. Se algum dia houver, o teste
+    // falha de propósito: é o sinal de que a interação repetição x TT passou a importar.
+    assert!(divergencias.is_empty(), "{divergencias:?}");
+}
