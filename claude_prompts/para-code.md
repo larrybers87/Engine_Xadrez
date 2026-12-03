@@ -4,7 +4,7 @@ Atualizado em 03/12/2026, 15h50. Itens marcados [feito] foram concluídos.
 
 ## Em aberto
 
-### Pedido 1: medir o pvs contra o Stockfish 1800 e trocar o sensor da trava
+### [feito] Pedido 1: medir o pvs contra o Stockfish 1800 e trocar o sensor da trava
 Retomando o Engine_Xadrez. Leia o CLAUDE.md e as seções 10 a 10.2 do docs/retomada.
 
 Tarefa 1: medir o campeão pvs (tools/bin/campeoes/pvs.exe) contra o Stockfish com UCI_Elo 1800, nas mesmas condições da medição da v1 (58,5% em 1800), usando o `referencia`. Antes e depois da medição, amostre o uso real de CPU (média de ~30 s com um contador confiável, por exemplo psutil.cpu_percent ou Get-Counter, não o LoadPercentage do WMI) e registre os dois valores no relatório e junto da linha acrescentada em historico_elo.jsonl. Não altere a trava, o limiar nem o código das ferramentas nesta tarefa. Relatório em docs/medicoes/ com data, comando exato, parâmetros, resultado e IC.
