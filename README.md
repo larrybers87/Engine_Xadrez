@@ -41,9 +41,9 @@ Painel web de **somente leitura** que mostra o que está nas pastas `runs/<id>/e
 
 ```powershell
 # 1) gere dados (qualquer um dos dois; cada um cria runs/<id>/)
-.	argetelease­rez.exe selfplay 20 4000 7 --run-id meu-selfplay
-python tools/match.py --a .	argetelease­rez.exe --b .	argetelease­rez.exe `
-  --nodes-a 6000 --nodes-b 3000 --openings toolsinooks\8moves_v3.pgn --plies 16 `
+.\target\release\xadrez.exe selfplay 20 4000 7 --run-id meu-selfplay
+python tools/match.py --a .\target\release\xadrez.exe --b .\target\release\xadrez.exe `
+  --nodes-a 6000 --nodes-b 3000 --openings tools\bin\books\8moves_v3.pgn --plies 16 `
   --no-shuffle --pairs 60 --sprt 0 20 --run-id meu-match
 
 # 2) abra o painel (só escuta em 127.0.0.1)
