@@ -461,13 +461,15 @@ fn alpha_beta(
     let key = game.board.hash;
     let mut tt_move = None;
     if let Some(hit) = ctx.tt.probe(key) {
-        tt_move = hit.mv;
+        if ctx.tt.diag_mode != 1 {
+            tt_move = hit.mv;
+        }
         let fundo = if ctx.tt.strict_depth {
             hit.depth as u32 == depth
         } else {
             hit.depth as u32 >= depth
         };
-        if fundo {
+        if fundo && ctx.tt.diag_mode != 2 {
             let v = score_from_tt(hit.score, ply);
             // Lower/Exact com v >= beta e Upper/Exact com v <= alpha valem para qualquer janela.
             // Exact dentro da janela só corta fora da variante principal (janela estreita):

@@ -320,6 +320,15 @@ impl Uci {
                 Some(v) => self.threads = v.clamp(1, 1),
                 None => self.info_string("valor inválido para a opção"),
             },
+            "ttdiag" => match value.as_deref().and_then(|v| v.parse::<u8>().ok()) {
+                Some(v) => {
+                    self.reap();
+                    if self.searching.is_none() {
+                        self.tt.lock().unwrap_or_else(|e| e.into_inner()).diag_mode = v.min(2);
+                    }
+                }
+                None => self.info_string("valor inválido para a opção"),
+            },
             "move overhead" => match value.as_deref().and_then(|v| v.parse::<u64>().ok()) {
                 Some(v) => self.overhead_ms = v.min(5000),
                 None => self.info_string("valor inválido para a opção"),
@@ -347,6 +356,10 @@ impl Uci {
                 say(
                     &self.out,
                     "option name Move Overhead type spin default 10 min 0 max 5000",
+                );
+                say(
+                    &self.out,
+                    "option name TTDiag type spin default 0 min 0 max 2",
                 );
                 say(&self.out, "uciok");
             }

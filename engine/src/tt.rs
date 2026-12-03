@@ -90,6 +90,9 @@ pub struct TranspositionTable {
     /// **igual** à pedida. Assim a TT não traz informação mais funda e o valor da raiz tem de
     /// ser idêntico ao da busca sem TT (ver `engine/tests/tt.rs`).
     pub strict_depth: bool,
+    /// DIAGNÓSTICO (branch exp/tt-diag, nunca vai para a main): 0 = completa; 1 = só cortes
+    /// (lance da TT não entra na ordenação); 2 = só lance da TT (sem cortes).
+    pub diag_mode: u8,
 }
 
 const ENTRY_BYTES: usize = 16;
@@ -101,6 +104,7 @@ impl TranspositionTable {
             entries: Vec::new(),
             age: 0,
             strict_depth: false,
+            diag_mode: 0,
         };
         t.resize(mb);
         t
