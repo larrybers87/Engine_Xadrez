@@ -33,6 +33,8 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+import psutil
+
 from engine_xadrez.validation.match import _Events, _git_commit
 from engine_xadrez.validation.stats import (
     PentaResult,
@@ -175,18 +177,18 @@ def maquina() -> dict:
     }
 
 
-def carga_cpu(amostras: int = 3) -> float | None:
-    """Carga média da CPU (%) em poucos segundos; None se não der para medir."""
-    vals = []
-    for _ in range(amostras):
-        v = _powershell(
-            "(Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average"
-        )
-        try:
-            vals.append(float(v))
-        except ValueError:
-            return None
-        time.sleep(1)
+# Acima disto, o teste por tempo não roda (a máquina precisa estar quieta).
+LIMITE_CARGA_PCT = 20.0
+
+
+def carga_cpu(amostras: int = 5, janela_s: float = 1.0) -> float:
+    """Uso médio da CPU (%) em `amostras` janelas de `janela_s` segundo cada.
+
+    Usa `psutil.cpu_percent`, que mede o tempo ocupado de todos os núcleos lógicos na janela
+    (contador do sistema operacional). Substitui o `LoadPercentage` do WMI, que é uma amostra
+    instantânea e oscilava entre 13% e 31% com a máquina quieta, em torno do limiar de 20%.
+    """
+    vals = [psutil.cpu_percent(interval=janela_s) for _ in range(amostras)]
     return sum(vals) / len(vals)
 
 
@@ -565,9 +567,9 @@ def testar(
                 f"concurrency {conc} > {cap} (núcleos físicos {maq['nucleos_fisicos']} - 1); use --forcar para ignorar"
             )
         carga = carga_cpu()
-        if carga is not None and carga > 20 and not forcar:
+        if carga > LIMITE_CARGA_PCT and not forcar:
             raise SystemExit(
-                f"CPU com {carga:.0f}% de carga: feche o que estiver pesado (teste por tempo exige máquina quieta) ou use --forcar"
+                f"CPU com {carga:.1f}% de uso (limite {LIMITE_CARGA_PCT:.0f}%): feche o que estiver pesado (teste por tempo exige máquina quieta) ou use --forcar"
             )
     for f, nome_f in ((FASTCHESS, "fastchess"), (LIVRO, "livro 8moves_v3")):
         if not f.is_file():

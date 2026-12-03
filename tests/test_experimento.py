@@ -287,3 +287,18 @@ def test_promover_com_conflito_deixa_a_main_intacta(tmp_path):
     ).stdout
     assert antes == depois and status == ""
     assert (raiz / "a.txt").read_text(encoding="utf-8") == "da main\n"
+
+
+def test_carga_cpu_e_a_media_das_amostras(monkeypatch):
+    from engine_xadrez.validation import experimento as ex
+
+    valores = iter([10.0, 20.0, 30.0, 0.0, 40.0])
+    janelas = []
+
+    def falso(interval=None):
+        janelas.append(interval)
+        return next(valores)
+
+    monkeypatch.setattr(ex.psutil, "cpu_percent", falso)
+    assert ex.carga_cpu(amostras=5, janela_s=1.0) == 20.0
+    assert janelas == [1.0] * 5  # sempre com janela (sem janela, o psutil devolve 0 na 1ª chamada)
