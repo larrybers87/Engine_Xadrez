@@ -28,3 +28,5 @@ config.yml
 
 # Rust
 target/
+# o fastchess grava config.json no diretório de trabalho
+config.json

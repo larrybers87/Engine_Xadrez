@@ -343,6 +343,7 @@ def rodar_fastchess(
         text=True,
         encoding="utf-8",
         errors="replace",
+        cwd=Path(cmd[0]).parent,  # o fastchess grava config.json no diretório de trabalho
     )
     estourou = False
 
