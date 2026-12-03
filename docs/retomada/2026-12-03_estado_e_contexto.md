@@ -214,3 +214,12 @@ Pendente / perguntas ao Larry:
 - Decidir: estender o SPRT da PVS (mais pares, a partir do mesmo estado) ou aceitar o IC acima de 0 como evidência? Pela regra, só entra com SPRT aceito; não promovi nada.
 - Pendências antigas da seção 6 (MultiPV, inconsistência de nós/s, remedir nós/s) continuam abertas. D16 e botão de treinar: nada feito.
 - Perguntas para o chat: o chat enxerga o repositório privado? (sem resposta).
+
+### 10.1 Extensão do SPRT da PVS: PENDENTE (trava de carga)
+
+Decisão do Larry: continuar o mesmo teste (limites [0,5], campeão `tt`, 8+0.08, mesmas aberturas), somando aos 400 pares já jogados (pentanomial `[33, 70, 160, 80, 57]`, LLR 1,19, +25,2 Elo), em lotes de 200 pares até decidir ou chegar a 1200 pares.
+
+- **Estado:** nenhum par novo foi jogado. A checagem de carga abortou antes do primeiro lote (**CPU a 72,7%, limite 20%**). Não foi repetido nem contornado.
+- **Como retomar:** com a máquina quieta (fechar Discord, Chrome, `QuantumEngine`), rodar lotes de 200 pares com `start=401, 601, 801, 1001` no `-openings` do fastchess, sem `-sprt` interno, sem repetir aberturas, e somar a pentanomial de cada lote à acumulada; LLR e Elo pelo `validation/stats.py` (`sprt_llr_penta`, `elo_with_ci_penta`). A ferramenta `testar` não retoma estado de um SPRT. O script usado (não versionado, em pasta temporária da sessão; recriar se preciso) está descrito aqui: copia `cand.exe` (`exp/pvs`, SHA256 `ffda1257...046f`) e `camp.exe` (`tt`, `a72242ee...`) para `C:/xadrez_bin/exp/pvs_ext`, confere os hashes, checa `carga_cpu()` antes de cada lote e registra LLR e Elo acumulados ao fim de cada lote.
+- **Estimativa de tempo:** cerca de 8,5 s por par; até ~1000 pares, ~85 min; até 1200, ~113 min.
+- Código da PVS segue só em `exp/pvs`; a `main` não tem a PVS.
