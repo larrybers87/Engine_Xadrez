@@ -1,0 +1,47 @@
+{
+ "nome": "tt_diag2",
+ "data": "2026-12-03",
+ "modo": "tempo",
+ "tc": "8+0.08",
+ "comando": "C:\\xadrez_bin\\exp\\tt_diag2\\fastchess.exe -engine cmd=C:/xadrez_bin/exp/tt_diag2/cand.exe name=cand -engine cmd=C:/xadrez_bin/exp/tt_diag2/camp.exe name=camp -each proto=uci tc=8+0.08 -openings file=C:/xadrez_bin/exp/tt_diag2/8moves_v3.pgn format=pgn order=sequential plies=16 -games 2 -rounds 100 -repeat -concurrency 5 -sprt elo0=0.0 elo1=1.0 alpha=0.05 beta=0.05 model=logistic -report penta=true -ratinginterval 10 -pgnout file=C:/xadrez_bin/exp/tt_diag2/partidas.pgn",
+ "maquina": {
+  "cpu": "Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz",
+  "nucleos_fisicos": 6,
+  "logicos": 12,
+  "so": "Windows 11 (10.0.26300)"
+ },
+ "campeao": {
+  "ref": "fase2",
+  "commit": "fb084e7",
+  "sha256": "b3c7d42da39c50e4a67ece1a75ec3ff334f57fa77f439c9996106134c636a33a"
+ },
+ "candidato": {
+  "ref": "tools/bin/trabalho/ttdiag2.exe",
+  "commit": "exe:ecf48f79",
+  "sha256": "ecf48f7978c7368d7210559a4986761fa1181b70f173f234cf0bc2f46bac7c38"
+ },
+ "elo0": 0.0,
+ "elo1": 1.0,
+ "alpha": 0.05,
+ "beta": 0.05,
+ "wins": 101,
+ "draws": 54,
+ "losses": 45,
+ "penta": [
+  4,
+  14,
+  29,
+  28,
+  25
+ ],
+ "decisao": "inconclusivo",
+ "decisao_fastchess": null,
+ "aviso": null,
+ "concurrency": 5,
+ "livro": "8moves_v3 (16 plies)",
+ "fastchess": "fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)",
+ "duracao_s": 845.0929999999998,
+ "motivo": "DIAGNÓSTICO (não é candidata): variante 2 (só lance da TT)",
+ "nos": null,
+ "estourou_limite": false
+}
