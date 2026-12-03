@@ -215,17 +215,12 @@ Pendente / perguntas ao Larry:
 - Pendências antigas da seção 6 (MultiPV, inconsistência de nós/s, remedir nós/s) continuam abertas. D16 e botão de treinar: nada feito.
 - Perguntas para o chat: o chat enxerga o repositório privado? (sem resposta).
 
-### 10.1 Extensão do SPRT da PVS: EM ANDAMENTO (600 de até 1200 pares; pausada pela trava de carga)
+### 10.1 SPRT da PVS: ACEITO (H1) com 1000 pares e promovida
 
-Decisão do Larry: continuar o mesmo teste (limites [0,5], campeão `tt`, 8+0.08, mesmas aberturas), somando aos 400 pares já jogados, em lotes de 200 pares até decidir ou chegar a 1200 pares.
+Extensão do mesmo teste (limites [0,5], campeão `tt`, 8+0.08, aberturas em ordem, sem mudar critério), em lotes de 200 pares somados à pentanomial dos 400 anteriores. Resultado: **1000 pares, +30,1 Elo, IC95 [+18,2, +42,1], LLR 3,655 > 2,944 → H1 aceita.** Tabela por lote, método da soma e ressalvas: `docs/medicoes/2026-12-03_pvs.md`.
 
-| Pares | Pentanomial acumulada [LL LD DD+WL WD WW] | LLR (limites ±2,944) | Elo | IC95 |
-|---|---|---|---|---|
-| 400 (aberturas 1 a 400) | [33, 70, 160, 80, 57] | 1,19 | +25,2 | [+6,1, +44,5] |
-| 600 (+ lote 1, aberturas 401 a 600) | [50, 96, 247, 124, 83] | 1,965 | +27,3 | [+11,8, +42,8] |
-
-- **Lote 1** (aberturas 401 a 600, pentanomial própria `[17, 26, 87, 44, 26]`): jogado em 2026-12-03 com `start=401` no `-openings`, sem `-sprt` interno, e **recuperado do PGN** (`C:/xadrez_bin/exp/pvs_ext/partidas_401.pgn`, pares pelo campo `Round`), porque sem `-sprt` o fastchess não imprime a linha de LLR que o parser da ferramenta espera. Conferido: nenhuma abertura repetida em relação aos 400 pares antigos. Soma: contagem a contagem da pentanomial; LLR e Elo pelo `validation/stats.py` (`sprt_llr_penta`, `elo_with_ci_penta`).
-- **Lote 2** (aberturas 601 a 800): **não jogado**. A trava de carga abortou antes dele (**CPU a 53,7%, limite 20%**). Antes disso, uma tentativa anterior abortou a 72,7%. Não foi repetido nem contornado.
-- **Como retomar:** com a máquina quieta, lotes de 200 pares com `start=601, 801, 1001`, até decidir ou 1200 pares. O script (não versionado, em pasta temporária da sessão) copia `cand.exe` (`exp/pvs`, SHA256 `ffda1257...046f`) e `camp.exe` (`tt`, `a72242ee...`) para `C:/xadrez_bin/exp/pvs_ext`, confere os hashes, checa `carga_cpu()` antes de cada lote, lê a pentanomial do PGN e registra LLR e Elo acumulados ao fim de cada lote.
-- **Tempo:** cerca de 8,5 s por par; os 600 pares restantes custam ~85 min.
-- Código da PVS segue só em `exp/pvs`; a `main` não tem a PVS. Nenhum critério foi alterado depois de ver os dados.
+- A PVS entrou na `main` por squash (`promover`); o campeão passou a `tools/bin/campeoes/pvs.exe`. A branch `exp/pvs` fica como histórico.
+- Três tentativas e o que aconteceu: duas abortadas pela trava de carga (CPU a 72,7% e a 53,7%, sem jogar nada, sem insistir) e uma que rodou (lotes 401 a 1000). O lote 1 precisou ser recuperado do PGN porque a primeira versão do script de soma não lia a saída do fastchess sem `-sprt`; o script foi corrigido (não versionado; descrição no relatório).
+- Os lotes novos têm pentanomiais quase idênticas; aberturas conferidas (0 repetidas), tomado como coincidência.
+- **Pendente:** medir o campeão `pvs` contra o Stockfish `UCI_Elo` 1800 e acrescentar a linha em `docs/medicoes/historico_elo.jsonl` (regra do marco promovido). Próximo da fila: extensão de xeque, null-move, LMR, killers e history, aspiration, SEE, futility (um de cada vez, só depois de mostrar o anterior ao Larry).
+- Perguntas abertas ao Larry/chat: as da seção 9 (D16, botão de controle, repositório privado no chat, SSE no navegador). Sobre a trava de carga: CPU a 72,7% e 53,7% com a máquina "livre" é inexplicado; vale ver o que roda em segundo plano (antivírus, indexador, atualização do Windows) **[hipótese, não verificado]**.
