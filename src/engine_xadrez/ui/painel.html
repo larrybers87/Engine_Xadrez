@@ -88,6 +88,10 @@ svg.chart text { font-size: 11px; fill: var(--mute); }
 .dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .dgrid > div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 .dgrid .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; } .dgrid .l { font-size: 11px; color: var(--mute); }
+
+table.hist { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.hist th, table.hist td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+table.hist th { color: var(--mute); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -133,7 +137,7 @@ svg.chart text { font-size: 11px; fill: var(--mute); }
   <section class="card" id="cB"><h2>B · SPRT</h2><div id="bBody"></div></section>
   <section class="card" id="cC"><h2>C · Placar</h2><div id="cBody"></div></section>
   <section class="card" id="cD"><h2>D · Contadores</h2><div id="dBody"></div></section>
-  <section class="card" id="cE"><h2>E · Elo por versão</h2><div class="placeholder">chega em commit posterior</div></section>
+  <section class="card" id="cE"><h2>E · Elo por versão</h2><div id="eBody"></div></section>
 </main>
 
 <script>
@@ -467,6 +471,41 @@ function renderCounters() {
   box.innerHTML = h;
 }
 document.addEventListener("painel:render", () => { renderSprt(); renderScore(); renderCounters(); });
+
+
+/* ---------- E: Elo por versão (docs/medicoes/historico_elo.jsonl) ---------- */
+let HIST = [];
+async function loadHistory() {
+  try { HIST = await (await fetch("/api/historico")).json(); } catch (e) { HIST = []; }
+  renderHistory();
+}
+function renderHistory() {
+  const box = $("eBody");
+  const ref = HIST.filter(h => h.kind === "reference"), lad = HIST.filter(h => h.kind !== "reference");
+  if (!HIST.length) { box.innerHTML = '<div class="placeholder">historico_elo.jsonl vazio ou ausente</div>'; return; }
+  const refName = ref.length ? ref[0].reference : null;
+  let h = "";
+  if (ref.length) {
+    const W = 1300, H = 190, L = 52, R = 20, T = 14, B = 34, n = ref.length;
+    const lo = Math.min(-20, ...ref.map(x => x.ci_low)), hi = Math.max(20, ...ref.map(x => x.ci_high));
+    const px = i => n === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (n - 1), py = y => T + (1 - (y - lo) / (hi - lo)) * (H - T - B);
+    let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img"><line x1="${L}" x2="${W - R}" y1="${py(0)}" y2="${py(0)}" stroke="var(--mute)" stroke-dasharray="5 4"/>
+      <text x="${L - 6}" y="${py(0) + 4}" text-anchor="end">0</text><text x="${L - 6}" y="${py(hi) + 10}" text-anchor="end">${fmt(hi)}</text><text x="${L - 6}" y="${py(lo)}" text-anchor="end">${fmt(lo)}</text>`;
+    if (n > 1) svg += `<polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${ref.map((x, i) => px(i) + "," + py(x.elo_diff)).join(" ")}"/>`;
+    ref.forEach((x, i) => { svg += `<g><title>${esc(x.version || "")} · ${esc(x.commit)} · ${esc(x.date)}\n${sgn(x.elo_diff, 1)} Elo [${sgn(x.ci_low, 1)}, ${sgn(x.ci_high, 1)}] · ${x.games} jogos</title>
+      <line x1="${px(i)}" x2="${px(i)}" y1="${py(x.ci_low)}" y2="${py(x.ci_high)}" stroke="var(--acc)" stroke-width="2"/>
+      <line x1="${px(i) - 6}" x2="${px(i) + 6}" y1="${py(x.ci_low)}" y2="${py(x.ci_low)}" stroke="var(--acc)" stroke-width="2"/><line x1="${px(i) - 6}" x2="${px(i) + 6}" y1="${py(x.ci_high)}" y2="${py(x.ci_high)}" stroke="var(--acc)" stroke-width="2"/>
+      <circle cx="${px(i)}" cy="${py(x.elo_diff)}" r="5" fill="var(--acc)"/>
+      <text x="${px(i)}" y="${H - 16}" text-anchor="middle">${esc(x.commit)}</text><text x="${px(i)}" y="${H - 4}" text-anchor="middle">${esc(x.date)}</text></g>`; });
+    h += `<div class="kv">Série: diferença de Elo da engine contra <b>${esc(refName)}</b> (referência fixa; barra = IC95). Cada ponto é uma versão aceita; sobe quando a engine melhora. <b>${n}</b> ponto${n > 1 ? "s" : ""}.</div>` + svg + "</svg>";
+    if (n === 1) h += `<div class="kv">Um ponto só: a série ganha forma quando as próximas versões forem aceitas por SPRT (Fase 4).</div>`;
+    h += `<div class="kv" style="margin-top:4px">Régua relativa: o <code>UCI_Elo</code> do Stockfish é calibrado em outro controle de tempo; isto <b>não é Elo absoluto</b>.</div>`;
+  } else h += '<div class="placeholder">nenhuma linha com kind "reference" ainda</div>';
+  if (lad.length) h += `<table class="hist"><tr><th>degrau (calibração)</th><th>diferença</th><th>IC95</th><th>jogos</th><th>commit</th><th>nota</th></tr>${lad.map(x =>
+    `<tr><td>${esc(x.reference)}</td><td>${sgn(x.elo_diff, 1)}</td><td>[${sgn(x.ci_low, 0)}, ${sgn(x.ci_high, 0)}]</td><td>${x.games}</td><td>${esc(x.commit)}</td><td>${esc(x.note || "")}</td></tr>`).join("")}</table>`;
+  box.innerHTML = h;
+}
+loadHistory(); setInterval(loadHistory, 30000);
 
 /* ---------- ligações ---------- */
 $("selRun").onchange = e => loadRun(e.target.value);

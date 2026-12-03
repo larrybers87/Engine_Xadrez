@@ -59,3 +59,26 @@ Amostra periódica. `nps` (nós/s), `positions` (no arquivo de posições, D11; 
 {"v":1,"type":"game_start","run":"2026-12-02-a","seq":1,"ts":"2026-12-02T20:00:01Z","game":"g1","white":"v1","black":"v1","start_fen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","tc":{"nodes":100000}}
 {"v":1,"type":"move","run":"2026-12-02-a","seq":2,"ts":"2026-12-02T20:00:02Z","game":"g1","ply":1,"uci":"e2e4","cp":25,"depth":9,"nodes":100000,"time_ms":41}
 ```
+
+## Histórico de Elo (`docs/medicoes/historico_elo.jsonl`)
+
+Alimenta o painel "Elo por versão" do Observatório. **Fica no git** (é registro de medição, não dado volumoso). Uma linha JSON por medição, só se acrescenta.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `v` | int | Versão do formato (hoje `1`) |
+| `date` | string | Data da medição, `AAAA-MM-DD` |
+| `commit` | string | Commit da engine medida (o binário foi compilado dele) |
+| `version` | string | Rótulo legível da versão (o que ela tem) |
+| `reference` | string | Adversário de referência, **fixo**, ex.: `"Stockfish 19 UCI_Elo 1800"` |
+| `kind` | string | `"reference"`: a série do gráfico da evolução. `"ladder"`: outros degraus, só calibração |
+| `tc` | string | Controle de tempo, ex.: `"10+0.1"`, ou `"nodes=20000"` |
+| `opening_book` | string | Livro e profundidade usados |
+| `elo_diff` | float | **Diferença** de Elo contra o adversário (não é o Elo da engine) |
+| `ci_low`, `ci_high` | float | IC95 da diferença, pelo modelo pentanomial (`validation/stats.py`) |
+| `games` | int | Número de jogos |
+| `penta` | lista de 5 int | Contagens `[LL, LD, DD+WL, WD, WW]`, do ponto de vista da engine medida |
+| `score` | float | Score médio por jogo (0 a 1) |
+| `note` | string | Ressalvas (opcional) |
+
+**Regras.** (1) A série `kind: "reference"` usa **sempre a mesma** `reference`; trocar de adversário abre outra série, porque réguas diferentes não se misturam. A referência é o degrau mais próximo de 50% de score (perto de 0% ou 100% o `elo_diff` é pouco informativo). (2) `elo_diff` contra o Stockfish limitado é relativo à régua `UCI_Elo`, calibrada em outro controle de tempo; não é Elo absoluto. (3) Só entra em `reference` uma versão **aceita** (SPRT aprovou); medições de calibração entram como `ladder`.

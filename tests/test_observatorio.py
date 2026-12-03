@@ -236,3 +236,36 @@ def test_painel_nao_depende_de_nada_externo():
     assert not re.search(r"@import|url\(\s*[\"']?(https?:)?//", html, re.IGNORECASE)
     assert "<script src" not in html.lower() and "<link" not in html.lower()
     assert "chessground" not in html.lower()
+
+
+def test_historico_elo_do_repositorio_segue_o_formato():
+    raiz = Path(__file__).resolve().parents[1]
+    linhas = [
+        json.loads(x)
+        for x in (raiz / "docs/medicoes/historico_elo.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if x.strip()
+    ]
+    assert linhas
+    obrigatorios = {
+        "v",
+        "date",
+        "commit",
+        "reference",
+        "kind",
+        "tc",
+        "elo_diff",
+        "ci_low",
+        "ci_high",
+        "games",
+    }
+    for h in linhas:
+        assert obrigatorios <= h.keys(), h
+        assert "elo" not in h  # ambíguo: o nome certo é elo_diff
+        assert h["kind"] in {"reference", "ladder"}
+        assert h["ci_low"] <= h["elo_diff"] <= h["ci_high"]
+        if "penta" in h:
+            assert len(h["penta"]) == 5
+    # a série de evolução usa uma única referência fixa
+    assert len({h["reference"] for h in linhas if h["kind"] == "reference"}) == 1
