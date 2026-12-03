@@ -1,0 +1,47 @@
+{
+ "nome": "tt",
+ "data": "2026-12-03",
+ "modo": "tempo",
+ "tc": "8+0.08",
+ "comando": "C:\\xadrez_bin\\exp\\tt\\fastchess.exe -engine cmd=C:/xadrez_bin/exp/tt/cand.exe name=cand -engine cmd=C:/xadrez_bin/exp/tt/camp.exe name=camp -each proto=uci tc=8+0.08 -openings file=C:/xadrez_bin/exp/tt/8moves_v3.pgn format=pgn order=sequential plies=16 -games 2 -rounds 600 -repeat -concurrency 5 -sprt elo0=0.0 elo1=10.0 alpha=0.05 beta=0.05 model=logistic -report penta=true -ratinginterval 10 -pgnout file=C:/xadrez_bin/exp/tt/partidas.pgn",
+ "maquina": {
+  "cpu": "Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz",
+  "nucleos_fisicos": 6,
+  "logicos": 12,
+  "so": "Windows 11 (10.0.26300)"
+ },
+ "campeao": {
+  "ref": "fase2",
+  "commit": "fb084e7",
+  "sha256": "b3c7d42da39c50e4a67ece1a75ec3ff334f57fa77f439c9996106134c636a33a"
+ },
+ "candidato": {
+  "ref": "exp/tt",
+  "commit": "9c3cfac",
+  "sha256": "2bcb74c097f892077fdbb1c3756eeb231bd1c66bf384afc8bc18018ac74e4776"
+ },
+ "elo0": 0.0,
+ "elo1": 10.0,
+ "alpha": 0.05,
+ "beta": 0.05,
+ "wins": 153,
+ "draws": 46,
+ "losses": 31,
+ "penta": [
+  3,
+  3,
+  27,
+  33,
+  49
+ ],
+ "decisao": "H1",
+ "decisao_fastchess": "H1",
+ "aviso": null,
+ "concurrency": 5,
+ "livro": "8moves_v3 (16 plies)",
+ "fastchess": "fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)",
+ "duracao_s": 962.2030000000013,
+ "motivo": "TT altera a velocidade (mais profundidade por tempo), então o teste é por tempo",
+ "nos": null,
+ "estourou_limite": false
+}
