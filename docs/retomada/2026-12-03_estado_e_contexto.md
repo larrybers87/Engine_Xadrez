@@ -249,3 +249,11 @@ Extensão do mesmo teste (limites [0,5], campeão `tt`, 8+0.08, aberturas em ord
 - **NÃO promovida: bloqueio no `pre_push` da branch.** O teste `mates.rs::mate_em_3_e_achado_dentro_do_limite_de_nos` (orçamento fixo de 100.000 nós) falha em 3 de 12 posições (sem limite precisam de 103 mil a 196 mil nós). Decisão do Larry: subir o limite do teste (sugestão: 250.000) ou outra saída. Não mexi no teste.
 - Um commit com esse teste falhando foi enviado a `exp/xeque` (não à `main`) por eu ter encadeado o push com `;`. Daqui em diante o push é condicionado ao código de saída.
 - Próximos da fila (não iniciados): null-move, LMR, killers/history, aspiration, SEE, futility. D16 e botão de treinar seguem parados.
+
+### 10.5 Merge da extensão de xeque (2026-12-03, noite)
+
+- **Auditoria** (`docs/medicoes/2026-12-03_xeque_auditoria.md`): 800 pares sem partidas repetidas entre lotes (as 5 repetições são dentro do mesmo round), 800 aberturas distintas, `start` respeitado; χ² de homogeneidade 7,43 (12 gl, P baixo = 0,17). Decisão do SPRT sustentada.
+- **Mate em 3**: lance e valor idênticos com e sem a extensão nas 12 posições (valor 29995, profundidade 5). Pior caso: 51 mil (pvs) contra 196 mil nós (xeque). O limite de 100.000 foi calibrado de propósito em 02/12 (`5639d44`, ~2x o pior caso de então). Novo `LIMITE_NOS` = 250.000 (27% de folga). Tabela por posição no relatório.
+- Ao rodar o `pre_push` completo apareceram 4 testes de `tests/search.rs` (equivalência com o minimax) que também quebravam, escondidos atrás do `mates.rs` (o `cargo test` para no primeiro binário que falha). Passaram a usar `Control::no_check_ext`, pois os minimax de referência não estendem.
+- **Merge squash** `908251b` na `main`; campeão `tools/bin/campeoes/xeque.exe` (SHA-256 difere do binário do SPRT por causa do caminho de build; mesma busca: `go depth 6` da posição inicial dá 147.071 nós nos dois).
+- Processo: `conda run` quebra com `--mensagem` multilinha; o `promover` foi chamado com o python do ambiente direto.
