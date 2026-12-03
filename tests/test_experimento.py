@@ -302,3 +302,25 @@ def test_carga_cpu_e_a_media_das_amostras(monkeypatch):
     monkeypatch.setattr(ex.psutil, "cpu_percent", falso)
     assert ex.carga_cpu(amostras=5, janela_s=1.0) == 20.0
     assert janelas == [1.0] * 5  # sempre com janela (sem janela, o psutil devolve 0 na 1ª chamada)
+
+
+def test_verificar_carga_aborta_acima_do_limite_e_forcar_ignora(monkeypatch):
+    from engine_xadrez.validation import experimento as ex
+
+    monkeypatch.setattr(ex, "carga_cpu", lambda: 35.0)
+    with pytest.raises(SystemExit, match="35.0%"):
+        ex.verificar_carga()
+    assert ex.verificar_carga(forcar=True) == 35.0
+    monkeypatch.setattr(ex, "carga_cpu", lambda: 6.0)
+    assert ex.verificar_carga() == 6.0
+
+
+def test_referencia_aborta_com_a_cpu_ocupada_antes_de_qualquer_jogo(monkeypatch, tmp_path):
+    from engine_xadrez.validation import experimento as ex
+
+    monkeypatch.setattr(ex, "carga_cpu", lambda: 50.0)
+    chamou = []
+    monkeypatch.setattr(ex, "rodar_fastchess", lambda *a, **k: chamou.append(1))
+    with pytest.raises(SystemExit, match="50.0%"):
+        ex.medir_referencia(exe=tmp_path / "x.exe", commit="c", versao="v", anexar=False)
+    assert chamou == []

@@ -65,6 +65,7 @@ def main() -> int:
     r.add_argument("--kind", choices=["reference", "ladder"], default="reference")
     r.add_argument("--nota", default="")
     r.add_argument("--sem-anexar", action="store_true")
+    r.add_argument("--forcar", action="store_true", help="ignora a trava de carga de CPU")
 
     m = sub.add_parser(
         "promover", help="merge squash da branch na main e reconstrói o campeão (sem push)"
@@ -108,6 +109,7 @@ def main() -> int:
             nota=a.nota,
             kind=a.kind,
             anexar=not a.sem_anexar,
+            forcar=a.forcar,
         )
         print(linha)
         return 0

@@ -192,6 +192,21 @@ def carga_cpu(amostras: int = 5, janela_s: float = 1.0) -> float:
     return sum(vals) / len(vals)
 
 
+def verificar_carga(forcar: bool = False) -> float:
+    """Mede a carga e aborta (`SystemExit`) se passar de `LIMITE_CARGA_PCT`, salvo `forcar`.
+
+    Devolve a carga medida, para quem quiser registrá-la. Critério único do `testar` e do
+    `referencia`: as duas medições são por tempo e a carga afeta os dois lados.
+    """
+    carga = carga_cpu()
+    if carga > LIMITE_CARGA_PCT and not forcar:
+        raise SystemExit(
+            f"CPU com {carga:.1f}% de uso (limite {LIMITE_CARGA_PCT:.0f}%): feche o que estiver "
+            "pesado (medição por tempo exige máquina quieta) ou use --forcar"
+        )
+    return carga
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     h.update(path.read_bytes())
@@ -566,11 +581,7 @@ def testar(
             raise SystemExit(
                 f"concurrency {conc} > {cap} (núcleos físicos {maq['nucleos_fisicos']} - 1); use --forcar para ignorar"
             )
-        carga = carga_cpu()
-        if carga > LIMITE_CARGA_PCT and not forcar:
-            raise SystemExit(
-                f"CPU com {carga:.1f}% de uso (limite {LIMITE_CARGA_PCT:.0f}%): feche o que estiver pesado (teste por tempo exige máquina quieta) ou use --forcar"
-            )
+        verificar_carga(forcar)
     for f, nome_f in ((FASTCHESS, "fastchess"), (LIVRO, "livro 8moves_v3")):
         if not f.is_file():
             raise SystemExit(f"{nome_f} não encontrado em {f} (ver tools/bin/HASHES.txt)")
@@ -726,9 +737,15 @@ def medir_referencia(
     nota: str = "",
     kind: str = "reference",
     anexar: bool = True,
+    forcar: bool = False,
     log=print,
 ) -> dict:
-    """Mede a engine contra o Stockfish 19 limitado (régua relativa, não Elo absoluto)."""
+    """Mede a engine contra o Stockfish 19 limitado (régua relativa, não Elo absoluto).
+
+    Aborta se a CPU estiver ocupada (mesma trava do `testar`; `forcar` ignora). A carga medida
+    antes de começar vai na linha do histórico como `cpu_antes_pct`.
+    """
+    cpu_antes = verificar_carga(forcar)
     if not STOCKFISH.is_file():
         raise SystemExit(f"Stockfish não encontrado em {STOCKFISH}")
     maq = maquina()
@@ -768,6 +785,7 @@ def medir_referencia(
         data=datetime.now(UTC).strftime("%Y-%m-%d"),
         nota=nota,
     )
+    linha["cpu_antes_pct"] = round(cpu_antes, 1)
     if anexar:
         anexar_historico(linha)
     return linha
