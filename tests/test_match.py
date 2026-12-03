@@ -108,7 +108,24 @@ def test_events_file_follows_schema(tmp_path):
     assert {"run_start", "game_start", "move", "game_end", "sprt_update"} <= tipos
     assert sum(e["type"] == "game_end" for e in linhas) == 4  # 2 pares
     mv = next(e for e in linhas if e["type"] == "move")
-    assert {"game", "ply", "uci", "fen_after", "source", "time_ms"} <= set(mv)
+    assert {"game", "ply", "uci", "san", "fen_after", "source", "time_ms"} <= set(mv)
+    # `san` confere com o python-chess, lance a lance
+    boards: dict[str, chess.Board] = {}
+    for e in linhas:
+        if e["type"] == "game_start":
+            boards[e["game"]] = chess.Board(e["start_fen"])
+        elif e["type"] == "move":
+            b = boards[e["game"]]
+            m = chess.Move.from_uci(e["uci"])
+            assert e["san"] == b.san(m)
+            b.push(m)
+    # `counters`: um por partida, do ponto de vista de A, com nps e posições acumulados
+    cont = [e for e in linhas if e["type"] == "counters"]
+    assert len(cont) == 4
+    assert [c["games"] for c in cont] == [1, 2, 3, 4]
+    assert cont[-1]["wins"] + cont[-1]["draws"] + cont[-1]["losses"] == 4
+    assert cont[-1]["positions"] == sum(e["type"] == "move" for e in linhas)
+    assert all(c["nps"] > 0 for c in cont)
     assert r.penta.pairs == 2
 
 

@@ -64,9 +64,11 @@ def test_esquema_dos_eventos(corrida: Path) -> None:
 def test_pgn_bate_com_os_eventos_e_com_o_python_chess(corrida: Path) -> None:
     evs = eventos(corrida)
     por_partida: dict[str, list[str]] = {}
+    san_evento: dict[str, list[str]] = {}
     for e in evs:
         if e["type"] == "move":
             por_partida.setdefault(e["game"], []).append(e["uci"])
+            san_evento.setdefault(e["game"], []).append(e["san"])
     fins = {e["game"]: e for e in evs if e["type"] == "game_end"}
     assert len(por_partida) == 8 and len(fins) == 8
 
@@ -93,6 +95,8 @@ def test_pgn_bate_com_os_eventos_e_com_o_python_chess(corrida: Path) -> None:
         movetext = " ".join(l for l in texto.splitlines() if not l.startswith("["))
         fichas = [t for t in movetext.split() if not re.fullmatch(r"\d+\.|1-0|0-1|1/2-1/2|\*", t)]
         assert fichas == esperada, f"partida {i}"
+        # 2b) o campo `san` de cada evento `move` é a mesma SAN
+        assert san_evento[f"g{i}"] == esperada, f"partida {i}: san dos eventos"
         # 3) resultado e motivo
         assert jogo.headers["Result"] == fins[f"g{i}"]["result"]
         if fins[f"g{i}"]["reason"] == "mate":

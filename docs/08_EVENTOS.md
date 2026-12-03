@@ -29,7 +29,7 @@ Contrato entre quem **produz** dados (engine, autojogo, treino, SPRT) e quem **m
 `game` (id da partida), `white`, `black` (nomes/versões), `start_fen`, `tc` (objeto: `nodes` ou `movetime_ms` ou `base_ms`+`inc_ms`), `opening` (opcional).
 
 ### `move`
-`game`, `ply` (1 = primeiro lance das brancas), `uci` (ex.: `e2e4`), `fen_after`, `source` (`"engine"` ou `"random"`: lances sorteados da abertura não têm busca), `time_ms`. Só quando `source` é `engine`: `cp` (do ponto de vista de quem jogou; ausente se o valor é mate), `mate` (opcional: lances até o mate, positivo se quem joga dá o mate, negativo se sofre), `depth`, `nodes`, `pv` (lista de lances UCI). Opcionais: `class` (`best`, `excellent`, `good`, `inaccuracy`, `mistake`, `blunder`), `multipv` (lista de `{uci, cp}`).
+`game`, `ply` (1 = primeiro lance das brancas), `uci` (ex.: `e2e4`), `san` (ex.: `Nf3`, `exd5`, `O-O`, `Qh5+`; campo acrescentado depois da v1 inicial, leitores devem tolerar a ausência em corridas antigas), `fen_after`, `source` (`"engine"` ou `"random"`: lances sorteados da abertura não têm busca), `time_ms`. Só quando `source` é `engine`: `cp` (do ponto de vista de quem jogou; ausente se o valor é mate), `mate` (opcional: lances até o mate, positivo se quem joga dá o mate, negativo se sofre), `depth`, `nodes`, `pv` (lista de lances UCI). Opcionais: `class` (`best`, `excellent`, `good`, `inaccuracy`, `mistake`, `blunder`), `multipv` (lista de `{uci, cp}`).
 
 ### `game_end`
 `game`, `result` (`"1-0"`, `"0-1"`, `"1/2-1/2"`), `reason` (`"mate"`, `"stalemate"`, `"repetition"`, `"fifty"`, `"material"`, `"max_plies"`, `"adjudication"`, `"timeout"`, `"illegal"`), `plies`.
@@ -50,7 +50,7 @@ Erro da rede por categoria (dado da H1). `cycle` (int), `category` (ex.: `"final
 Elo medido de uma versão. `version`, `opponent` (ou `"pool"`), `elo`, `ci_low`, `ci_high`, `games`, `anchor` (de onde vem a escala, ex.: `"Stockfish UCI_Elo 1800"`). Lembrete: só vale o que o nosso gauntlet mediu.
 
 ### `counters`
-Amostra periódica. `nps` (nós/s), `positions` (no arquivo de posições, D11; no autojogo, lances registrados até aqui), `games` (total), `wins`, `draws`, `losses`. No autojogo (engine contra ela mesma) os três são do ponto de vista das **brancas**.
+Amostra periódica. `nps` (nós/s), `positions` (no arquivo de posições, D11; no autojogo, lances registrados até aqui), `games` (total), `wins`, `draws`, `losses`. No autojogo (engine contra ela mesma) os três são do ponto de vista das **brancas**. No `tools/match.py` são do ponto de vista da engine **A** (candidata), e o evento sai após **cada partida**; `nps` é a soma dos nós sobre a soma do tempo dos lances das duas engines.
 
 ## Exemplo
 

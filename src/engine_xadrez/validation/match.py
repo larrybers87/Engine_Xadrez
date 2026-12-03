@@ -205,6 +205,7 @@ def _play_game(
     white: tuple[EngineSpec, chess.engine.SimpleEngine],
     black: tuple[EngineSpec, chess.engine.SimpleEngine],
     max_plies: int,
+    acc: dict[str, int] | None = None,
 ) -> tuple[str, str, int]:
     """Joga uma partida. Retorna (resultado, motivo, plies)."""
     board = chess.Board(fen)
@@ -251,17 +252,24 @@ def _play_game(
             result = "0-1" if board.turn == chess.WHITE else "1-0"
             reason = "illegal"
             break
+        san = board.san(r.move)
         board.push(r.move)
         plies += 1
+        info = _score_info(r.info)
+        if acc is not None:
+            acc["nodes"] += info.get("nodes", 0)
+            acc["ms"] += ms
+            acc["positions"] += 1
         ev.emit(
             "move",
             game=game_id,
             ply=plies,
             uci=r.move.uci(),
+            san=san,
             fen_after=board.fen(),
             source="engine",
             time_ms=ms,
-            **_score_info(r.info),
+            **info,
         )
     ev.emit("game_end", game=game_id, result=result, reason=reason, plies=plies)
     return result, reason, plies
@@ -310,6 +318,7 @@ def run_match(
     llr = 0.0
     lower, upper = sprt_bounds(alpha, beta)
     games: list[dict] = []
+    acc = {"nodes": 0, "ms": 0, "positions": 0}
     eng_a = chess.engine.SimpleEngine.popen_uci([str(Path(a.path).resolve()), *a.args])
     eng_b = chess.engine.SimpleEngine.popen_uci([str(Path(b.path).resolve()), *b.args])
     try:
@@ -318,7 +327,7 @@ def run_match(
             for jogo, a_branco in enumerate((True, False)):
                 gid = f"p{i + 1}g{jogo + 1}"
                 white, black = ((a, eng_a), (b, eng_b)) if a_branco else ((b, eng_b), (a, eng_a))
-                res, reason, plies = _play_game(ev, gid, fen, white, black, max_plies)
+                res, reason, plies = _play_game(ev, gid, fen, white, black, max_plies, acc)
                 s_white = {"1-0": 1.0, "0-1": 0.0}.get(res, 0.5)
                 s_a = s_white if a_branco else 1.0 - s_white
                 pontos.append(s_a)
@@ -333,6 +342,15 @@ def run_match(
                         "reason": reason,
                         "plies": plies,
                     }
+                )
+                ev.emit(
+                    "counters",
+                    nps=acc["nodes"] * 1000 // max(acc["ms"], 1),
+                    positions=acc["positions"],
+                    games=len(games),
+                    wins=wins,
+                    draws=draws,
+                    losses=losses,
                 )
             counts[pair_result_from_scores(*pontos)] += 1
             penta = PentaResult(*counts)

@@ -241,16 +241,18 @@ pub fn run(config: &SelfplayConfig) -> io::Result<Summary> {
                 total_ms += ms;
             }
 
-            san_moves.push(game.board.san(m));
+            let san = game.board.san(m);
+            san_moves.push(san.clone());
             game.play(m);
             ply += 1;
             total_plies += 1;
             events.emit(
                 "move",
                 &format!(
-                    "\"game\":{},\"ply\":{ply},\"uci\":\"{}\",\"fen_after\":{},{detail},\"time_ms\":{ms}",
+                    "\"game\":{},\"ply\":{ply},\"uci\":\"{}\",\"san\":{},\"fen_after\":{},{detail},\"time_ms\":{ms}",
                     json_str(&gid),
                     m.to_uci(),
+                    json_str(&san),
                     json_str(&game.board.to_fen())
                 ),
             )?;
