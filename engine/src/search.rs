@@ -80,9 +80,16 @@ pub struct Control {
     /// Desliga a PVS (janela nula nos lances depois do primeiro). Só para testes de correção e
     /// comparações: a PVS não pode mudar o valor da raiz, só o custo de chegar nele.
     pub no_pvs: bool,
+    /// Desliga a extensão de xeque. Só para testes e comparações de custo.
+    pub no_check_ext: bool,
 }
 
 const MAX_PV: usize = 64;
+
+/// Teto de extensões de xeque num mesmo caminho da raiz até o nó. Sem teto, uma sequência de
+/// xeques (xeque perpétuo, rainhas soltas) faria a profundidade nunca diminuir e a árvore
+/// explodir. Com o teto, a busca nominal de profundidade `d` vai no máximo a `d + 8` plies.
+const MAX_CHECK_EXT: u32 = 8;
 
 /// Estado compartilhado da busca: contador de nós, aborto por limite e tabela da variante principal.
 struct Ctx {
@@ -438,18 +445,20 @@ fn search_child(
     beta: i32,
     first: bool,
     qdepth: u32,
+    ext: u32,
     ctx: &mut Ctx,
 ) -> i32 {
     if first || ctx.control.no_pvs || beta - alpha == 1 {
-        return -alpha_beta(game, depth, ply, -beta, -alpha, qdepth, ctx);
+        return -alpha_beta(game, depth, ply, -beta, -alpha, qdepth, ext, ctx);
     }
-    let score = -alpha_beta(game, depth, ply, -alpha - 1, -alpha, qdepth, ctx);
+    let score = -alpha_beta(game, depth, ply, -alpha - 1, -alpha, qdepth, ext, ctx);
     if score > alpha && score < beta && !ctx.stopped {
-        return -alpha_beta(game, depth, ply, -beta, -alpha, qdepth, ctx);
+        return -alpha_beta(game, depth, ply, -beta, -alpha, qdepth, ext, ctx);
     }
     score
 }
 
+#[allow(clippy::too_many_arguments)]
 fn alpha_beta(
     game: &mut Game,
     depth: u32,
@@ -457,6 +466,7 @@ fn alpha_beta(
     mut alpha: i32,
     beta: i32,
     qdepth: u32,
+    ext: u32,
     ctx: &mut Ctx,
 ) -> i32 {
     let pl = ply as usize;
@@ -469,6 +479,15 @@ fn alpha_beta(
             return d;
         }
     }
+    // Extensão de xeque: quem está em xeque tem poucas respostas e a posição é instável, então
+    // a busca ganha 1 ply aqui (até `MAX_CHECK_EXT` por caminho). Vem antes do teste de
+    // horizonte: um nó de profundidade 0 em xeque passa a ser buscado, não avaliado.
+    let (depth, ext) = if ext < MAX_CHECK_EXT && !ctx.control.no_check_ext && game.board.in_check()
+    {
+        (depth + 1, ext + 1)
+    } else {
+        (depth, ext)
+    };
     if depth == 0 {
         if qdepth > 0 {
             return quiescence(&mut game.board, ply, alpha, beta, qdepth, &mut ctx.nodes);
@@ -521,7 +540,17 @@ fn alpha_beta(
     let mut first = true;
     while let Some(m) = picker.next() {
         game.play(m);
-        let score = search_child(game, depth - 1, ply + 1, alpha, beta, first, qdepth, ctx);
+        let score = search_child(
+            game,
+            depth - 1,
+            ply + 1,
+            alpha,
+            beta,
+            first,
+            qdepth,
+            ext,
+            ctx,
+        );
         game.undo();
         first = false;
         if ctx.stopped {
@@ -572,7 +601,7 @@ fn root_search(
     let mut first = true;
     while let Some(m) = picker.next() {
         game.play(m);
-        let score = search_child(game, depth - 1, 1, alpha, INF, first, qdepth, ctx);
+        let score = search_child(game, depth - 1, 1, alpha, INF, first, qdepth, 0, ctx);
         game.undo();
         first = false;
         if ctx.stopped {

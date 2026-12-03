@@ -9,11 +9,15 @@ use xadrez::Game;
 
 const DADOS: &str = include_str!("data/mates_em_3.txt");
 
-/// Limite de nós por posição. Medido em 02/12/2026: as 12 posições precisaram de 12.779 a
-/// 50.702 nós (a busca para ao provar o mate); o limite é ~2x o pior caso. Não aumentar para
-/// fazer um teste passar: se uma posição não for achada, o relatório do teste diz quantos nós
-/// foram necessários.
-const LIMITE_NOS: u64 = 100_000;
+/// Limite de nós por posição. Histórico:
+/// - 02/12/2026: as 12 posições precisaram de 12.779 a 50.702 nós; limite 100.000 (~2x o pior caso).
+/// - 03/12/2026: a extensão de xeque (custa ~1,87x nós em profundidade 7) subiu o pior caso para
+///   196.000 nós (a posição `1R6/8/R7/4k3/8/2K5/8/8`); sem a extensão (campeão pvs) o pior é
+///   51.000. Lance e valor do mate são idênticos com e sem a extensão nas 12 posições (valor
+///   29995, profundidade 5), então foi custo, não mudança de comportamento. Limite 250.000
+///   (~27% de folga sobre o pior caso). Não aumentar para fazer um teste passar: se uma
+///   posição não for achada, o relatório do teste diz quantos nós foram necessários.
+const LIMITE_NOS: u64 = 250_000;
 
 fn posicoes() -> Vec<(String, Vec<String>)> {
     DADOS
