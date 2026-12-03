@@ -16,8 +16,8 @@ from engine_xadrez.validation.experimento import (
     escrever_relatorio,
     linha_historico,
     parse_blocos,
-    promover,
     parse_decisao_fastchess,
+    promover,
 )
 from engine_xadrez.validation.stats import PentaResult, sprt_llr_penta
 
