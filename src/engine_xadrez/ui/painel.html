@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observatório · Engine_Xadrez</title>
+<style>
+:root {
+  --bg: #f4f2ee; --card: #fff; --ink: #1f2328; --mute: #6b7280; --line: #dcd8d0;
+  --sq-l: #eeeed2; --sq-d: #769656; --acc: #1f7a5a; --opp: #c2410c; --warn: #b45309;
+  --ok: #15803d; --bad: #b91c1c; --bar-w: #f8f8f8; --bar-b: #2b2b2b;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16181b; --card: #1f2227; --ink: #e6e6e6; --mute: #9aa1ab; --line: #343a42;
+    --sq-l: #b7c0a0; --sq-d: #5d7a47; --acc: #4ade9b; --opp: #fb923c; --warn: #fbbf24;
+    --ok: #4ade80; --bad: #f87171; --bar-w: #ececec; --bar-b: #101010; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 16px;
+  background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+header h1 { font-size: 16px; margin: 0 8px 0 0; }
+header label { color: var(--mute); font-size: 12px; margin-right: 4px; }
+select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--acc); }
+button:disabled { opacity: .45; cursor: default; }
+button.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+.grow { flex: 1; }
+.pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); }
+.pill.live { color: var(--bad); border-color: var(--bad); }
+main { display: grid; gap: 12px; padding: 12px 16px; grid-template-columns: minmax(420px, 1.1fr) minmax(360px, 1fr); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card h2 { font-size: 13px; margin: 0 0 8px; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+#cA { grid-row: span 4; }
+#cE { grid-column: 1 / -1; }
+.placeholder { color: var(--mute); font-style: italic; }
+@media (max-width: 1000px) { main { grid-template-columns: 1fr; } #cA { grid-row: auto; } }
+
+/* (A) partida */
+.players { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-weight: 600; }
+.players span.res { color: var(--mute); font-weight: 400; }
+.boardwrap { display: flex; gap: 10px; align-items: stretch; }
+#evalbar { width: 22px; flex: 1 1 auto; min-height: 200px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line);
+  display: flex; flex-direction: column; flex: none; position: relative; }
+#evalbar .b { background: var(--bar-b); transition: height .25s; }
+#evalbar .w { background: var(--bar-w); flex: 1; }
+
+.evwrap { display: flex; flex-direction: column; align-items: center; align-self: stretch; }
+.boardwrap > svg#board { flex: 1 1 auto; }
+#evaltxt { font-variant-numeric: tabular-nums; font-size: 12px; text-align: center; margin-top: 4px; width: 56px; }
+svg#board { width: 100%; max-width: 560px; height: auto; display: block; border-radius: 4px; user-select: none; }
+.sqL { fill: var(--sq-l); } .sqD { fill: var(--sq-d); }
+.last { fill: #f6e05e; opacity: .55; }
+.pcs { font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", serif;
+  font-size: 78px; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke-linejoin: round; }
+.pw { fill: #fff; stroke: #222; stroke-width: 2.2px; } .pb { fill: #222; stroke: #ddd; stroke-width: 1.2px; }
+.coord { font-size: 11px; font-weight: 600; opacity: .75; }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.info { color: var(--mute); font-size: 12px; min-height: 18px; font-variant-numeric: tabular-nums; }
+#moves { position: relative; margin-top: 8px; max-height: 210px; overflow: auto; border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 8px; display: grid; grid-template-columns: 32px 1fr 1fr; gap: 1px 6px; align-content: start;
+  font-variant-numeric: tabular-nums; }
+#moves .n { color: var(--mute); text-align: right; }
+#moves .m { cursor: pointer; padding: 0 4px; border-radius: 4px; }
+#moves .m:hover { background: var(--line); }
+#moves .m.cur { background: var(--acc); color: #fff; }
+#moves .m.rnd { font-style: italic; color: var(--mute); }
+#moves .m.cur.rnd { color: #fff; }
+.warn { color: var(--warn); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Observatório</h1>
+  <span><label for="selRun">corrida</label><select id="selRun"></select></span>
+  <span><label for="selGame">partida</label><select id="selGame"></select></span>
+  <span id="modes">
+    <button id="bLive" title="Acompanha o fim do arquivo">● Ao vivo</button>
+    <button id="bReplay" title="Reproduz o que já foi gravado">▶ Reprodução</button>
+  </span>
+  <span id="speedbox"><label for="selSpeed">velocidade</label>
+    <select id="selSpeed"><option value="0.5">0,5×</option><option value="1" selected>1×</option>
+      <option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></span>
+  <span class="grow"></span>
+  <span id="status" class="pill">sem corrida</span>
+</header>
+
+<main>
+  <section class="card" id="cA">
+    <h2>A · Partida</h2>
+    <div class="players"><span id="pWhite">—</span><span class="res" id="pRes"></span><span id="pBlack">—</span></div>
+    <div class="boardwrap">
+      <div class="evwrap">
+        <div id="evalbar"><div class="b" id="evalB" style="height:50%"></div><div class="w"></div></div>
+        <div id="evaltxt">—</div>
+      </div>
+      <svg id="board" viewBox="0 0 800 800" role="img" aria-label="tabuleiro"></svg>
+    </div>
+    <div class="ctl">
+      <button id="bFirst" title="Início (Home)">⏮</button>
+      <button id="bPrev" title="Anterior (←)">◀</button>
+      <button id="bPlay" title="Reproduzir/pausar (espaço)">▶</button>
+      <button id="bNext" title="Próximo (→)">▶|</button>
+      <button id="bLast" title="Fim (End)">⏭</button>
+      <button id="bFlip" title="Girar tabuleiro (F)">⇅</button>
+      <button id="bFollow" title="Voltar a acompanhar o lance mais recente">ir ao vivo</button>
+    </div>
+    <div class="info" id="moveInfo"></div>
+    <div id="moves"></div>
+  </section>
+
+  <section class="card" id="cB"><h2>B · SPRT</h2><div class="placeholder">chega no próximo commit</div></section>
+  <section class="card" id="cC"><h2>C · Placar</h2><div class="placeholder">chega no próximo commit</div></section>
+  <section class="card" id="cD"><h2>D · Contadores</h2><div class="placeholder">chega no próximo commit</div></section>
+  <section class="card" id="cE"><h2>E · Elo por versão</h2><div class="placeholder">chega em commit posterior</div></section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+// U+FE0E força a apresentação em texto (sem ela o Windows desenha o peão preto como emoji)
+const GLYPH = { k: "♚︎", q: "♛︎", r: "♜︎", b: "♝︎", n: "♞︎", p: "♟︎" };
+
+/* ---------- estado ---------- */
+const S = {
+  run: null, mode: "replay",         // "live" | "replay"
+  events: [], nextSeq: 0, badLines: 0, es: null,
+  runStart: null, games: new Map(), order: [],
+  sprt: [], counters: [], sprtResult: null,
+  game: null, ply: 0, follow: true, flip: false, playing: false, timer: null,
+};
+
+function resetRun() {
+  if (S.es) { S.es.close(); S.es = null; }
+  Object.assign(S, { events: [], nextSeq: 0, badLines: 0, runStart: null, games: new Map(), order: [],
+    sprt: [], counters: [], sprtResult: null, game: null, ply: 0, follow: true });
+  stopPlay();
+}
+
+/* ---------- ingestão de eventos ---------- */
+function gameOf(id) {
+  let g = S.games.get(id);
+  if (!g) { g = { id, white: "?", black: "?", start: START_FEN, moves: [], result: null, reason: null };
+    S.games.set(id, g); S.order.push(id); }
+  return g;
+}
+function ingest(ev) {
+  S.events.push(ev);
+  S.nextSeq = ev.seq + 1;
+  switch (ev.type) {
+    case "run_start": S.runStart = ev; break;
+    case "game_start": { const g = gameOf(ev.game); g.white = ev.white; g.black = ev.black;
+      g.start = ev.start_fen || START_FEN; g.tc = ev.tc; break; }
+    case "move": gameOf(ev.game).moves.push(ev); break;
+    case "game_end": { const g = gameOf(ev.game); g.result = ev.result; g.reason = ev.reason; break; }
+    case "counters": S.counters.push(ev); break;
+    case "sprt_update": S.sprt.push(ev); break;
+    case "sprt_result": S.sprtResult = ev; break;
+  }
+}
+
+/* ---------- carregamento de uma corrida ---------- */
+async function loadRun(id) {
+  resetRun();
+  S.run = id;
+  if (!id) { setStatus("sem corrida"); renderAll(); return; }
+  setStatus("carregando…");
+  let more = true;
+  while (more) {
+    const r = await fetch(`/api/runs/${encodeURIComponent(id)}/events?from=${S.nextSeq}&limit=20000`);
+    if (!r.ok) { setStatus("erro " + r.status); return; }
+    const d = await r.json();
+    d.events.forEach(ingest);
+    S.badLines = d.bad_lines; more = d.more;
+  }
+  pickInitialGame();
+  if (S.mode === "live") openStream();
+  setStatus();
+  renderAll();
+}
+function openStream() {
+  if (S.es || !S.run) return;
+  S.es = new EventSource(`/api/runs/${encodeURIComponent(S.run)}/stream?from=${S.nextSeq}`);
+  S.es.onmessage = m => { try { ingest(JSON.parse(m.data)); } catch (e) { return; } scheduleRender(true); };
+  S.es.onerror = () => setStatus("conexão perdida; tentando de novo…");
+  S.es.onopen = () => setStatus();
+}
+function pickInitialGame() {
+  if (!S.order.length) { S.game = null; return; }
+  S.game = S.mode === "live" ? S.order[S.order.length - 1] : S.order[0];
+  S.ply = S.mode === "live" ? gameOf(S.game).moves.length : 0;
+}
+
+/* ---------- FEN e tabuleiro ---------- */
+function parseFen(fen) {
+  const rows = fen.split(" ")[0].split("/"), sq = new Array(64).fill(null);
+  rows.forEach((row, i) => { let f = 0;
+    for (const c of row) { if (c >= "1" && c <= "8") f += +c; else { sq[(7 - i) * 8 + f] = c; f++; } } });
+  return { sq, turn: fen.split(" ")[1] || "w", full: +(fen.split(" ")[5] || 1) };
+}
+function sqXY(s) {                    // casa 0..63 (a1=0) -> centro no viewBox 800
+  let f = s % 8, r = Math.floor(s / 8);
+  if (S.flip) { f = 7 - f; r = 7 - r; }
+  return [f * 100 + 50, (7 - r) * 100 + 50];
+}
+const uciSq = u => (u.charCodeAt(0) - 97) + 8 * (u.charCodeAt(1) - 49);
+function fenAt(g, ply) { return ply === 0 ? g.start : g.moves[ply - 1].fen_after; }
+
+function arrow(from, to, cls, width, dash) {
+  const [x1, y1] = sqXY(from), [x2, y2] = sqXY(to);
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  const head = 30, ex = x2 - ux * 14, ey = y2 - uy * 14, bx = ex - ux * head, by = ey - uy * head;
+  const col = `var(--${cls})`;
+  return `<g opacity="${dash ? .55 : .85}"><line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${col}"
+    stroke-width="${width}" stroke-linecap="round"${dash ? ' stroke-dasharray="14 10"' : ""}/>
+    <polygon fill="${col}" points="${ex},${ey} ${bx - uy * 17},${by + ux * 17} ${bx + uy * 17},${by - ux * 17}"/></g>`;
+}
+
+function renderBoard() {
+  const g = S.game && S.games.get(S.game);
+  const fen = g ? fenAt(g, S.ply) : START_FEN;
+  const pos = parseFen(fen);
+  let h = "";
+  for (let r = 7; r >= 0; r--) for (let f = 0; f < 8; f++) {
+    const s = r * 8 + f, [cx, cy] = sqXY(s);
+    h += `<rect class="${(f + r) % 2 ? "sqL" : "sqD"}" x="${cx - 50}" y="${cy - 50}" width="100" height="100"/>`;
+  }
+  const mv = g && S.ply > 0 ? g.moves[S.ply - 1] : null;
+  if (mv) for (const u of [mv.uci.slice(0, 2), mv.uci.slice(2, 4)]) {
+    const [cx, cy] = sqXY(uciSq(u)); h += `<rect class="last" x="${cx - 50}" y="${cy - 50}" width="100" height="100"/>`; }
+  for (let c = 0; c < 8; c++) {          // coordenadas: letras na última linha, números na primeira coluna
+    const file = S.flip ? 7 - c : c, rank = S.flip ? c : 7 - c, light = (file + rank) % 2 === 1;
+    const fill = light ? "var(--sq-d)" : "var(--sq-l)";
+    h += `<text class="coord" x="${c * 100 + 86}" y="${792}" fill="${fill}" text-anchor="middle">${"abcdefgh"[file]}</text>`;
+    h += `<text class="coord" x="8" y="${c * 100 + 20}" fill="${fill}">${rank + 1}</text>`;
+  }
+  pos.sq.forEach((c, s) => { if (!c) return;
+    const [cx, cy] = sqXY(s), white = c === c.toUpperCase();
+    h += `<text class="pcs ${white ? "pw" : "pb"}" x="${cx}" y="${cy + 3}">${GLYPH[c.toLowerCase()]}</text>`; });
+  // setas: pv[0] é o lance que acabou de ser jogado (seta cheia); os seguintes são a continuação
+  // esperada pela engine a partir desta posição (tracejadas): resposta do adversário, nosso lance...
+  if (mv && Array.isArray(mv.pv) && mv.pv.length) {
+    mv.pv.slice(0, 6).forEach((u, i) => {
+      if (u.length < 4) return;
+      const cls = i % 2 === 0 ? "acc" : "opp";
+      h += arrow(uciSq(u.slice(0, 2)), uciSq(u.slice(2, 4)), cls, i === 0 ? 11 : 7, i > 0);
+    });
+  }
+  $("board").innerHTML = h;
+}
+
+/* ---------- avaliação ---------- */
+function whiteEval(mv, ply) {           // cp/mate do evento é do ponto de vista de quem jogou
+  if (mv.source !== "engine" || (mv.cp === undefined && mv.mate === undefined)) return null;
+  const sign = ply % 2 === 1 ? 1 : -1;  // ply ímpar: brancas jogaram
+  return mv.mate !== undefined ? { mate: sign * mv.mate } : { cp: sign * mv.cp };
+}
+const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+function evalText(e) {
+  if (!e) return "—";
+  if (e.mate !== undefined) return (e.mate > 0 ? "+" : "−") + "M" + Math.abs(e.mate);
+  const v = e.cp / 100; return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+}
+function renderEval() {
+  const g = S.game && S.games.get(S.game);
+  const mv = g && S.ply > 0 ? g.moves[S.ply - 1] : null;
+  const e = mv ? whiteEval(mv, S.ply) : null;
+  let whitePct = 50;
+  if (e) whitePct = e.mate !== undefined ? (e.mate > 0 ? 100 : 0) : winPct(e.cp);
+  $("evalB").style.height = (100 - whitePct) + "%";    // parte escura (pretas) em cima
+  $("evalbar").style.flexDirection = S.flip ? "column-reverse" : "column";
+  $("evaltxt").textContent = evalText(e);
+}
+
+/* ---------- lista de lances e cabeçalho da partida ---------- */
+function renderMoves() {
+  const g = S.game && S.games.get(S.game), box = $("moves");
+  if (!g) { box.innerHTML = ""; $("moveInfo").textContent = ""; return; }
+  const first = parseFen(g.start), firstBlack = first.turn === "b";
+  let h = "", n = first.full, i = 0;
+  const cell = (k) => { const m = g.moves[k];
+    return `<span class="m${k + 1 === S.ply ? " cur" : ""}${m.source === "random" ? " rnd" : ""}" data-p="${k + 1}">${esc(m.san || m.uci)}</span>`; };
+  if (firstBlack && g.moves.length) { h += `<span class="n">${n}.</span><span class="m"> … </span>${cell(0)}`; i = 1; n++; }
+  for (; i < g.moves.length; i += 2) {
+    h += `<span class="n">${n++}.</span>${cell(i)}${i + 1 < g.moves.length ? cell(i + 1) : "<span></span>"}`; }
+  box.innerHTML = h;
+  const cur = box.querySelector(".cur");       // rola só a caixa, nunca a página
+  if (cur && (cur.offsetTop < box.scrollTop || cur.offsetTop > box.scrollTop + box.clientHeight - 26))
+    box.scrollTop = cur.offsetTop - box.clientHeight / 2;
+  const mv = S.ply > 0 ? g.moves[S.ply - 1] : null;
+  if (!mv) { $("moveInfo").textContent = `posição inicial · ${g.moves.length} lances`; return; }
+  const bits = [`lance ${S.ply}/${g.moves.length}`, mv.san || mv.uci];
+  if (mv.source === "random") bits.push("lance de abertura (sem busca)");
+  else { if (mv.depth !== undefined) bits.push("prof. " + mv.depth); if (mv.nodes !== undefined) bits.push(mv.nodes.toLocaleString("pt-BR") + " nós");
+    if (mv.time_ms !== undefined) bits.push(mv.time_ms + " ms"); }
+  $("moveInfo").textContent = bits.join(" · ");
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function renderHeader() {
+  const g = S.game && S.games.get(S.game);
+  $("pWhite").textContent = g ? "○ " + g.white : "—";
+  $("pBlack").textContent = g ? "● " + g.black : "—";
+  $("pRes").textContent = g && g.result ? `${g.result}${g.reason ? " (" + g.reason + ")" : ""}` : (g ? "em andamento" : "");
+  const sel = $("selGame"), old = S.game;
+  if (sel.options.length !== S.order.length) {
+    sel.innerHTML = S.order.map(id => `<option value="${esc(id)}">${esc(id)}</option>`).join(""); }
+  sel.value = old || "";
+  $("bLive").classList.toggle("on", S.mode === "live");
+  $("bReplay").classList.toggle("on", S.mode === "replay");
+  $("speedbox").style.display = S.mode === "replay" ? "" : "none";
+  $("bPlay").textContent = S.playing ? "⏸" : "▶";
+  $("bFollow").style.display = S.mode === "live" && !S.follow ? "" : "none";
+}
+function setStatus(txt) {
+  const el = $("status");
+  if (txt) { el.textContent = txt; el.className = "pill"; return; }
+  const bad = S.badLines ? ` · ${S.badLines} linha(s) ruim(ns) ignorada(s)` : "";
+  el.textContent = `${S.events.length} eventos${bad}`;
+  el.className = "pill" + (S.mode === "live" && S.es ? " live" : "");
+}
+function renderAll() { renderHeader(); renderBoard(); renderEval(); renderMoves(); setStatus(); document.dispatchEvent(new Event("painel:render")); }
+let pending = false;
+function scheduleRender(fromLive) {
+  if (fromLive && S.follow && S.mode === "live") {
+    const last = S.order[S.order.length - 1];
+    if (last) { S.game = last; S.ply = S.games.get(last).moves.length; } }
+  if (pending) return; pending = true;
+  requestAnimationFrame(() => { pending = false; renderAll(); });
+}
+
+/* ---------- navegação ---------- */
+function go(ply) {
+  const g = S.game && S.games.get(S.game); if (!g) return;
+  S.ply = Math.max(0, Math.min(g.moves.length, ply));
+  if (S.mode === "live") S.follow = S.ply === g.moves.length && S.game === S.order[S.order.length - 1];
+  renderAll();
+}
+function stopPlay() { S.playing = false; if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+function togglePlay() {
+  if (S.playing) { stopPlay(); renderHeader(); return; }
+  const g = S.game && S.games.get(S.game); if (!g) return;
+  if (S.ply >= g.moves.length) S.ply = 0;
+  S.playing = true;
+  const speed = +$("selSpeed").value || 1;
+  S.timer = setInterval(() => {
+    const gg = S.games.get(S.game);
+    if (!gg || S.ply >= gg.moves.length) { stopPlay(); renderHeader(); return; }
+    S.ply++; renderAll(); }, 1000 / speed);
+  renderHeader();
+}
+function setMode(mode) {
+  if (S.mode === mode) return;
+  S.mode = mode; stopPlay();
+  if (mode === "live") { S.follow = true; pickInitialGame(); openStream(); }
+  else if (S.es) { S.es.close(); S.es = null; }
+  renderAll();
+}
+
+/* ---------- lista de corridas ---------- */
+async function refreshRuns() {
+  try {
+    const runs = await (await fetch("/api/runs")).json(), sel = $("selRun"), cur = sel.value;
+    sel.innerHTML = '<option value="">—</option>' + runs.map(r =>
+      `<option value="${esc(r.id)}">${esc(r.id)} · ${esc(r.purpose || "?")} · ${r.games} partidas</option>`).join("");
+    sel.value = runs.some(r => r.id === cur) ? cur : (cur && !runs.length ? "" : cur);
+    return runs;
+  } catch (e) { setStatus("servidor indisponível"); return []; }
+}
+
+/* ---------- ligações ---------- */
+$("selRun").onchange = e => loadRun(e.target.value);
+$("selGame").onchange = e => { S.game = e.target.value; S.ply = 0; stopPlay();
+  if (S.mode === "live") S.follow = false; renderAll(); };
+$("bLive").onclick = () => setMode("live");
+$("bReplay").onclick = () => setMode("replay");
+$("selSpeed").onchange = () => { if (S.playing) { stopPlay(); togglePlay(); } };
+$("bFirst").onclick = () => { stopPlay(); go(0); };
+$("bPrev").onclick = () => { stopPlay(); go(S.ply - 1); };
+$("bNext").onclick = () => { stopPlay(); go(S.ply + 1); };
+$("bLast").onclick = () => { stopPlay(); const g = S.games.get(S.game); if (g) go(g.moves.length); };
+$("bPlay").onclick = togglePlay;
+$("bFlip").onclick = () => { S.flip = !S.flip; renderAll(); };
+$("bFollow").onclick = () => { S.follow = true; scheduleRender(true); };
+$("moves").onclick = e => { const p = e.target.dataset && e.target.dataset.p; if (p) { stopPlay(); go(+p); } };
+document.addEventListener("keydown", e => {
+  if (["SELECT", "INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  const k = e.key;
+  if (k === "ArrowLeft") { stopPlay(); go(S.ply - 1); } else if (k === "ArrowRight") { stopPlay(); go(S.ply + 1); }
+  else if (k === "Home") { stopPlay(); go(0); } else if (k === "End") { stopPlay(); go(1e9); }
+  else if (k === " ") { e.preventDefault(); togglePlay(); } else if (k === "f" || k === "F") { S.flip = !S.flip; renderAll(); }
+});
+
+/* ---------- início ---------- */
+(async function start() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("mode") === "live") S.mode = "live";
+  const runs = await refreshRuns();
+  const want = q.get("run") || (runs[0] && runs[0].id);
+  if (want) { $("selRun").value = want; await loadRun(want); if (q.get("game")) { S.game = q.get("game"); S.ply = q.has("ply") ? +q.get("ply") : 0; if (q.get("ply") === "end") S.ply = 1e9; go(S.ply); } }
+  else renderAll();
+  setInterval(refreshRuns, 5000);
+})();
+</script>
+</body>
+</html>

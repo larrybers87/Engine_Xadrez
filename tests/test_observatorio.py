@@ -223,3 +223,16 @@ def test_stream_entrega_eventos_novos(ambiente):
     assert le_evento()["seq"] == 3
     assert le_evento()["seq"] == 4  # a linha de lixo foi pulada sem derrubar o fluxo
     c.close()
+
+
+def test_painel_nao_depende_de_nada_externo():
+    """Funciona sem internet e sem bibliotecas de terceiros (nada de chessground/GPL)."""
+    import re
+
+    html = (Path(__file__).resolve().parents[1] / "src/engine_xadrez/ui/painel.html").read_text(
+        encoding="utf-8"
+    )
+    assert not re.search(r"""(src|href)\s*=\s*["']?(https?:)?//""", html, re.IGNORECASE)
+    assert not re.search(r"@import|url\(\s*[\"']?(https?:)?//", html, re.IGNORECASE)
+    assert "<script src" not in html.lower() and "<link" not in html.lower()
+    assert "chessground" not in html.lower()
