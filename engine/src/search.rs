@@ -77,6 +77,9 @@ pub struct Control {
     pub hard_deadline: Option<Instant>,
     /// Prazo suave: depois dele não se começa uma nova profundidade.
     pub soft_deadline: Option<Instant>,
+    /// Desliga a PVS (janela nula nos lances depois do primeiro). Só para testes de correção e
+    /// comparações: a PVS não pode mudar o valor da raiz, só o custo de chegar nele.
+    pub no_pvs: bool,
 }
 
 const MAX_PV: usize = 64;
@@ -421,6 +424,32 @@ fn minimax_ply(game: &mut Game, depth: u32, ply: i32, qdepth: u32) -> i32 {
     best
 }
 
+/// Busca um filho com PVS (principal variation search). O primeiro lance (o que a ordenação
+/// acha melhor) usa a janela cheia. Os demais são testados com janela nula `(alpha, alpha+1)`,
+/// que só responde "melhora alpha ou não" e poda muito mais. Se a resposta for "melhora" e
+/// ainda há folga até `beta`, o lance é refeito com janela cheia para obter o valor exato.
+/// O valor devolvido é do ponto de vista de quem escolheu o lance (já negado).
+#[allow(clippy::too_many_arguments)]
+fn search_child(
+    game: &mut Game,
+    depth: u32,
+    ply: i32,
+    alpha: i32,
+    beta: i32,
+    first: bool,
+    qdepth: u32,
+    ctx: &mut Ctx,
+) -> i32 {
+    if first || ctx.control.no_pvs || beta - alpha == 1 {
+        return -alpha_beta(game, depth, ply, -beta, -alpha, qdepth, ctx);
+    }
+    let score = -alpha_beta(game, depth, ply, -alpha - 1, -alpha, qdepth, ctx);
+    if score > alpha && score < beta && !ctx.stopped {
+        return -alpha_beta(game, depth, ply, -beta, -alpha, qdepth, ctx);
+    }
+    score
+}
+
 fn alpha_beta(
     game: &mut Game,
     depth: u32,
@@ -489,10 +518,12 @@ fn alpha_beta(
     let mut best = -INF;
     let mut best_move = None;
     let mut picker = MovePicker::new(&game.board, moves, tt_move);
+    let mut first = true;
     while let Some(m) = picker.next() {
         game.play(m);
-        let score = -alpha_beta(game, depth - 1, ply + 1, -beta, -alpha, qdepth, ctx);
+        let score = search_child(game, depth - 1, ply + 1, alpha, beta, first, qdepth, ctx);
         game.undo();
+        first = false;
         if ctx.stopped {
             return 0;
         }
@@ -538,10 +569,12 @@ fn root_search(
     let mut best_score = -INF;
     let mut alpha = -INF;
     let mut picker = MovePicker::new(&game.board, moves, first);
+    let mut first = true;
     while let Some(m) = picker.next() {
         game.play(m);
-        let score = -alpha_beta(game, depth - 1, 1, -INF, -alpha, qdepth, ctx);
+        let score = search_child(game, depth - 1, 1, alpha, INF, first, qdepth, ctx);
         game.undo();
+        first = false;
         if ctx.stopped {
             return None;
         }
@@ -594,7 +627,21 @@ pub fn search_q_tt(
     if game.board.legal_moves().is_empty() {
         return no_move_result(game, depth);
     }
-    let mut ctx = Ctx::new(&Control::default());
+    search_q_ctl(game, depth, qdepth, tt, &Control::default())
+}
+
+/// Como `search_q_tt`, com `Control` (permite desligar a PVS nos testes).
+pub fn search_q_ctl(
+    game: &mut Game,
+    depth: u32,
+    qdepth: u32,
+    tt: &mut TranspositionTable,
+    control: &Control,
+) -> SearchResult {
+    if game.board.legal_moves().is_empty() {
+        return no_move_result(game, depth);
+    }
+    let mut ctx = Ctx::new(control);
     ctx.tt = std::mem::take(tt);
     ctx.tt.new_search();
     let r = fixed_depth(game, depth, qdepth, &mut ctx);
