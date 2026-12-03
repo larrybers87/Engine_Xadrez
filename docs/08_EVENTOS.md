@@ -1,6 +1,6 @@
 # Esquema de eventos (`runs/<id>/events.jsonl`)
 
-Contrato entre quem **produz** dados (engine, autojogo, treino, SPRT) e quem **mostra** (o Observatório, D14, ainda não implementado). Status: **v1**, em uso pelo `xadrez selfplay` (D14 adotada). Compatível para a frente: campos novos só se acrescentam.
+Contrato entre quem **produz** dados (engine, autojogo, treino, SPRT) e quem **mostra** (o Observatório, D14, implementado em `src/engine_xadrez/ui/observatorio.py`). Status: **v1**, em uso pelo `xadrez selfplay` e por `tools/match.py` (D14 adotada). Compatível para a frente: campos novos só se acrescentam.
 
 ## Regras
 

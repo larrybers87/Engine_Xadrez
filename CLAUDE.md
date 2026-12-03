@@ -22,6 +22,7 @@ Leia antes de qualquer tarefa: `README.md`, `ROADMAP.md`, `docs/02_ARQUITETURA.m
 - Testes: `pytest`. Lint: `ruff check src tests tools`. Formatação: `ruff format src tests tools`.
 - Núcleo em **Rust** (`engine/`, crate `xadrez`). Testes: `cargo test`; perft profundo: `cargo test --release -- --ignored`. Perft pela CLI: `cargo run --release -- perft 5` (também `divide` e `perft-batch`).
 - Antes de commits que toquem `engine/`: `cargo fmt --check` e `cargo clippy` limpos, além de `cargo test`.
+- Antes de todo push: `TMPDIR="$TEMP" bash tools/pre_push.sh` (fmt, clippy, cargo test, ruff, pytest). Confira o **código de saída** do script (não esconda atrás de um pipe) e a linha `pre-push OK`.
 - Conferência cruzada Rust × python-chess: `python tools/crosscheck_perft.py --binary target/release/xadrez --positions 500 --depth 3`.
 
 ## Regras de trabalho
@@ -62,7 +63,7 @@ Regras do Larry:
 3. **Branches**: `main` sempre verde; trabalho em `feat/<assunto>`, `fix/<assunto>`, `exp/<hipótese>` (experimentos H1 a H3). Merge por PR, com squash, título no mesmo padrão dos commits.
 4. **Push automático** (regra do Larry, 02/12/2026): depois de cada commit, ou do conjunto de commits de um passo concluído, rodar `git push` da branch atual para a `origin` (na primeira vez, `git push -u origin main`), sem esperar pedido. Antes de cada push: `cargo fmt --check`, `cargo clippy`, `cargo test` e `pytest` limpos; se algo falhar, corrigir antes e nunca enviar código quebrado. Se o push for rejeitado, avisar o Larry e parar. Enquanto o Larry for o único a trabalhar, vale trabalhar direto na `main`; experimentos (H1 a H3) usam `exp/<hipótese>`, também enviada.
 5. **Nunca** `git push --force` nem `--force-with-lease` em `main`, nem commit de dados, modelos, `.venv`, `target/` ou credenciais.
-5. Mapa visual da arquitetura: `docs/mapa.html` (abrir no navegador). O artefato do claude.ai é privado e o Claude Code não o enxerga.
+6. Mapa visual da arquitetura: `docs/mapa.html` (abrir no navegador). O artefato do claude.ai é privado e o Claude Code não o enxerga.
 
 ## Skills sugeridas
 

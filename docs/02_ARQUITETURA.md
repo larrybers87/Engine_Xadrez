@@ -64,7 +64,7 @@ class Position:
 ```
 
 ### `search/` — busca
-Negamax com alpha-beta, aprofundamento iterativo, busca de quiescência, tabela de transposição, ordenação de lances. Depois PVS, null-move, LMR, aspiration. Cada técnica entra **uma de cada vez**, confirmada por SPRT, porque o ganho de cada uma depende das demais.
+Negamax com alpha-beta, aprofundamento iterativo, busca de quiescência, tabela de transposição (`engine/src/tt.rs`, promovida na Fase 4) e ordenação MVV-LVA com o lance da TT. Depois PVS, null-move, LMR, aspiration. Cada técnica entra **uma de cada vez**, confirmada por SPRT, porque o ganho de cada uma depende das demais.
 
 ### `eval/` — avaliação
 Duas implementações atrás da mesma interface `evaluate(position) -> cp`:
@@ -72,7 +72,7 @@ Duas implementações atrás da mesma interface `evaluate(position) -> cp`:
 2. `NNUEEval`: a rede treinada, com acumulador incremental.
 
 ### `uci/` — protocolo
-Loop de leitura do stdin, execução da busca em thread separada para que `stop` funcione, saída de `info ... multipv ... score ... pv ...`. Verificado com `fastchess --compliance`.
+Loop de leitura do stdin, execução da busca em thread separada para que `stop` funcione, saída de `info ... score ... pv ...` (o campo `multipv` ainda **não** existe: MultiPV é pendência da Fase 5). Opções: `Hash`, `Threads` (fixo em 1), `Move Overhead`. Verificado com `fastchess --compliance`.
 
 ### `analysis/` — o que explica (já existe parcialmente)
 - `winprob.py`: cp → Win%, precisão, Elo.
@@ -132,7 +132,8 @@ Engine_Xadrez/
 ├── README.md  ROADMAP.md  CLAUDE.md
 ├── Cargo.toml  pyproject.toml  environment.yml
 ├── engine/                  núcleo em Rust (crate xadrez)
-│   ├── src/                 types, attacks, zobrist, board, movegen, perft, main
+│   ├── src/                 types, attacks, zobrist, board, movegen, perft, eval, search, tt,
+│   │                        game, play, san, selfplay, uci, main
 │   └── tests/               perft e regras especiais
 ├── docs/                    documentação (esta pasta)
 │   └── pesquisa/            relatórios brutos com fontes
@@ -145,8 +146,8 @@ Engine_Xadrez/
 │   ├── diagnose/            fortes e fracos por categoria
 │   ├── data/                Lichess, autojogo, formatos
 │   ├── nn/                  treino e exportação
-│   ├── validation/          estatística, perft, matches       (parcial)
-│   └── ui/                  PySide6
+│   ├── validation/          estatística, matches, experimentos (SPRT)
+│   └── ui/                  Observatório (painel web); PySide6 ainda não
 ├── tests/                   pytest (perft, matemática, ...)
 ├── tools/                   scripts: baixar dados, rodar SPRT
 └── models/                  campeão e histórico (via DVC ou releases)

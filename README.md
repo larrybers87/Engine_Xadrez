@@ -21,19 +21,24 @@ Projeto de estudo e aprendizado. Ninguém aqui começou sabendo como se faz uma 
 | Aprender os termos do xadrez computacional | [docs/01_GLOSSARIO.md](docs/01_GLOSSARIO.md) |
 | Ferramentas, skills e agentes para o Claude Code | [docs/06_FERRAMENTAS.md](docs/06_FERRAMENTAS.md) |
 | Saber o que é "nosso" e o que já existe (AlphaZero etc.) | [docs/07_ASSINATURA.md](docs/07_ASSINATURA.md) |
+| Ver o formato dos eventos que alimentam o painel | [docs/08_EVENTOS.md](docs/08_EVENTOS.md) |
+| Ver o desenho do Treinador (proposta, D16) | [docs/09_TREINADOR.md](docs/09_TREINADOR.md) |
+| Retomar o trabalho depois de uma pausa | [docs/retomada/](docs/retomada/) |
 | Ler a pesquisa bruta, com fontes | [docs/pesquisa/](docs/pesquisa/) |
 
 ## Estado atual
 
-Fases 0 e 1 prontas. O núcleo em **Rust** (`engine/`) gera lances legais e passa no perft das 6 posições canônicas, a 22,8 milhões de nós/s (baseline). Já existe e está testado:
+Fases 0 a 3 prontas e **Fase 4 em andamento** (técnicas de busca, uma por vez, cada uma só entra com SPRT aceito). O núcleo em **Rust** (`engine/`) gera lances legais e passa no perft das 6 posições canônicas, a 22,8 milhões de nós/s (baseline do perft). Já existe e está testado:
 
 - Tabuleiro, FEN, lances legais, fazer/desfazer e Zobrist em Rust; CLI `xadrez perft|divide|perft-batch`.
 - Conversão centipawns → chance de vitória, Elo, precisão de lance (`analysis/winprob.py`).
 - Classificador de lances por pontos esperados perdidos (`analysis/classify.py`).
 - Estatística de matches: Elo com IC, LOS, SPRT (`validation/stats.py`).
 - Testes que conferem os valores de perft de referência com python-chess.
+- Avaliação clássica, alpha-beta com quiescência, aprofundamento iterativo, tabela de transposição (primeira técnica da Fase 4, +205 Elo contra a versão sem ela em self-play por tempo; ver `docs/medicoes/2026-12-03_tt.md`).
+- UCI completo (`Hash`, `Move Overhead`), autojogo com PGN e eventos, runner de partidas (`tools/match.py`), infraestrutura de experimentos com SPRT (`tools/experimento.py`) e o Observatório (abaixo).
 
-Fase 2 quase pronta: avaliação clássica, alpha-beta com quiescência, aprofundamento iterativo e partida no terminal (`cargo run --release -- play-random 100 20000`: 100 vitórias de 100 contra um jogador aleatório). O UCI, a UI e o treino da rede ainda **não existem**, e a força em Elo não foi medida. Ver [ROADMAP.md](ROADMAP.md).
+Ainda **não existem**: análise de lances na interface, UI de jogo e a rede neural (NNUE). Força medida contra o Stockfish `UCI_Elo` (régua relativa, não é Elo absoluto): ver `docs/medicoes/historico_elo.jsonl`. Plano em [ROADMAP.md](ROADMAP.md); estado detalhado para retomar o trabalho em [docs/retomada/](docs/retomada/).
 
 ## Observatório (painel local)
 
@@ -58,7 +63,7 @@ Segurança: só `127.0.0.1`, recusa `Host` que não seja `127.0.0.1`/`localhost`
 ## Instalação (Windows + Anaconda)
 
 ```powershell
-cd C:\Users\Usuário\Pessoal\Engine_Xadrez
+cd <pasta do projeto>
 conda env create -f environment.yml
 conda activate engine-xadrez
 pytest
@@ -79,19 +84,9 @@ cargo run --release -- divide 4         # contagem por lance
 python tools/crosscheck_perft.py --binary target\release\xadrez.exe --positions 500 --depth 3
 ```
 
-## Ligando esta pasta ao repositório do GitHub
+## Repositório
 
-A pasta foi criada sem `.git`. Rode uma vez:
-
-```powershell
-cd C:\Users\Usuário\Pessoal\Engine_Xadrez
-git init -b main
-git remote add origin https://github.com/larrybers87/Engine_Xadrez.git
-git add .
-git commit -m "docs: adiciona pesquisa, arquitetura, matemática e núcleo Rust com perft"
-git pull origin main --allow-unrelated-histories   # só se o repositório já tiver README/LICENSE
-git push -u origin main
-```
+O código está em https://github.com/larrybers87/Engine_Xadrez (branch `main`; experimentos em `exp/<assunto>`). Regras de commit, branch e push: [CLAUDE.md](CLAUDE.md).
 
 ## Licença
 

@@ -4,15 +4,15 @@ Fases em ordem. Cada uma tem **entrega**, **critério de pronto** (um teste que 
 
 Legenda: ☑ feito · ☐ a fazer
 
-## Fase 0. Fundação e pesquisa ☑ (quase)
+## Fase 0. Fundação e pesquisa ☑
 
-- ☑ Pesquisa em seis frentes (`docs/pesquisa/`).
+- ☑ Pesquisa em sete relatórios (`docs/pesquisa/`).
 - ☑ Documentação de visão, arquitetura, matemática, decisões, validação.
 - ☑ Módulos de matemática e estatística testados (`analysis/`, `validation/`).
 - ☑ Perguntas em aberto respondidas e decisões registradas (D1, D10 a D12).
-- ☐ Ligar a pasta ao repositório do GitHub e fazer o primeiro commit (ver README).
+- ☑ Pasta ligada ao repositório do GitHub, com commits e push na `main`.
 
-**Pronto quando:** `pytest` passa e o primeiro commit está no GitHub.
+**Pronto quando:** `pytest` passa e o primeiro commit está no GitHub. (Cumprido.)
 
 ## Fase 1. Tabuleiro e gerador de lances (esforço M) ☑ (em Rust)
 
@@ -38,7 +38,9 @@ Legenda: ☑ feito · ☐ a fazer
 **Pronto quando:** resolve mate em 2 e em 3 de problemas padrão e vence um jogador aleatório em 100 de 100 partidas.
 **Aprende:** por que a ordem dos lances importa, efeito horizonte.
 
-## Fase 3. UCI e infraestrutura de partidas (esforço M)
+## Fase 3. UCI e infraestrutura de partidas (esforço M) ☑
+
+**Status (02/12/2026): fechada, com uma ressalva.** UCI (`position`, `go`, `stop`, `info`, `Hash`, `Move Overhead`), autojogo com PGN e eventos, `tools/match.py` com estatística pentanomial, `fastchess --compliance` passando nos 40 passos e 80 jogos idênticos entre o fastchess e o nosso runner (`docs/medicoes/2026-12-02_fastchess_vs_runner.md`). **MultiPV não foi implementado** (a Fase 5 e a UI precisam dele); ver pendências em `docs/retomada/`.
 
 **Entrega:** `uci/` completo (position, go, stop, MultiPV, info), scripts em `tools/` que rodam fastchess e calculam Elo e SPRT.
 **Pronto quando:** `fastchess --compliance` passa e um match de 200 jogos contra uma versão anterior roda sem travar nem jogada ilegal.
@@ -46,7 +48,9 @@ Legenda: ☑ feito · ☐ a fazer
 **Painel (D14):** o Observatório web local (lê `runs/<id>/events.jsonl`, esquema em [docs/08_EVENTOS.md](docs/08_EVENTOS.md)) entra aqui, junto do autojogo: partida ao vivo e contadores primeiro; curvas de treino e SPRT em tempo real quando existirem (Fases 7 e 8).
 **Observação:** a partir daqui toda mudança passa por SPRT.
 
-## Fase 4. Técnicas de busca, uma por vez (esforço G)
+## Fase 4. Técnicas de busca, uma por vez (esforço G) (em andamento)
+
+**Status (03/12/2026):** tabela de transposição **aceita e promovida** (SPRT por tempo 8+0.08, [0,10], 115 pares: +205 Elo contra a `fase2`, IC95 [+164, +253]; contra o Stockfish `UCI_Elo` 1800 a engine foi de 49,0% para 58,5%). Em curso: diagnóstico de onde vem o ganho da TT. Próxima: PVS (`exp/pvs`).
 
 **Entrega:** tabela de transposição, ordenação (hash, MVV-LVA, killers, histórico), PVS, check extension, null-move, LMR, aspiration. Cada uma só entra se o SPRT aceitar H1 contra a versão anterior.
 **Pronto quando:** o log de SPRT de cada técnica está em `docs/medicoes/`, e a engine ganha pelo menos 300 Elo sobre a versão da fase 2 em teste de 1.000 jogos.

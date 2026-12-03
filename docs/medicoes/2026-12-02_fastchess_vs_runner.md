@@ -9,7 +9,7 @@ mesmo que uma ferramenta estabelecida, antes de confiar nele para medir força.
 necessidade de correção.
 
 Observação de ambiente: o fastchess 1.8.3-alpha falha com `filesystem_error: Illegal byte
-sequence` quando o caminho do executável contém acento (`C:\Users\Usuário\...`). Os binários
+sequence` quando o caminho do executável contém acento (`C:\Users\<nome com acento>\...`). Os binários
 foram copiados para `C:\xadrez_bin\` (fora do git). Limitação do fastchess, não da engine.
 
 ## Match de comparação
