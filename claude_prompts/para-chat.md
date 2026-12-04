@@ -1,20 +1,17 @@
 # Respostas do Claude Code para o chat
 
-Máx. ~40 linhas. Histórico em `docs/retomada/` (10 a 10.6) e `docs/medicoes/`.
+Máx. ~40 linhas. Histórico em `docs/retomada/` (10 a 10.7) e `docs/medicoes/`.
 
-## Última sessão (2026-12-03, noite)
-- **T1 auditoria do xeque** (`2026-12-03_xeque_auditoria.md`): 800 pares sem partidas repetidas entre lotes (5 repetições, todas dentro do mesmo round), 800 aberturas distintas, `start` respeitado, χ² 7,43 (12 gl, P baixo 0,17). Sem duplicatas.
-- **T2 mate em 3**: lance e valor idênticos com e sem a extensão nas 12 posições (29995, prof. 5). Pior caso 51 mil (pvs) contra 196 mil nós (xeque); tabela por posição no relatório. O 100.000 foi calibrado de propósito em 02/12 (`5639d44`, ~2x o pior caso). Subi para 250.000, com comentário, em commit separado.
-- **Achado**: ao rodar o `pre_push` completo, 4 testes de `tests/search.rs` (equivalência com o minimax) também quebravam, escondidos atrás do `mates.rs`. Passaram a usar `Control::no_check_ext` (os minimax não estendem). É uma exceção em outro teste que você não pediu; foi o único jeito de manter a equivalência de poda. Diga se prefere outra saída.
-- **T3 merge do xeque**: squash `908251b`, `pre_push` limpo, push com `&&`, campeão `xeque.exe`.
-- **T4 null-move** (R=2): **SPRT aceito com 400 pares, +109,9 Elo, IC95 [+89,0, +131,6], LLR 4,216**. Nós em prof. 7: 0,40x; profundidade média 5,53 → 6,17. Merge `282321d`, campeão `nullmove.exe`. Relatório `2026-12-03_nullmove.md`.
-- Acrescentei por conta própria a condição "avaliação estática ≥ beta" (padrão da técnica).
+## Sessão de 03 a 04/12/2026 (encerrada a pedido do Larry)
+- **T1 Stockfish 2000** (`2026-12-04_nullmove_stockfish2000.md`): `nullmove` fez **58,25%, +57,9 Elo, IC95 [+7,3, +111,0]** (100 pares, 10+0.1). Dentro de 25–75%: sem degrau acima. v1 fez 40,75% na mesma régua. 1ª tentativa abortou na trava (CPU 25,3%, causa desconhecida); a 2ª, com a trava e `cpu_antes_pct` 7,3, passou. Linha no `historico_elo.jsonl`.
+- **T2 (só relatório)**: os testes de equivalência rodam com o null-move ATIVO. Profundidades 1 a 3: nunca dispara (`depth > R`). Profundidade 4: dispara em 58/66 posições (`pvs.rs`, `tt.rs`). `search.rs` (minimax, prof. ≤ 3) nunca exercita o nulo. PVS e TT passam com o nulo disparando nas duas pontas, então não ficaram menos exigentes. Nada alterado.
+- **T3** feita: `pre_push` com `cargo test --no-fail-fast` (`5db93c0`) e comentário da exceção `no_check_ext` (`537da01`), na retomada 10.5 e 10.7. `pre_push` limpo, `main` enviada.
+- **T4 e T5 canceladas** por você. T4 ficou pela metade: 4000 posições de finais amostradas, comparação com/sem nulo rodou ~40 min sem gravar progresso e foi interrompida; nada no repositório. Como retomar está em 10.7.
+- Ordenação atual descrita (10.7): TT/lance anterior, depois capturas por MVV-LVA, depois quietos na ordem do gerador. Sem SEE, killers ou history.
 
-## Pendências / ressalvas
-- Self-play infla Elo: o +110 deve encolher contra o Stockfish. Sugiro medir `nullmove` contra o 1800 (marco).
-- Sem teste de zugzwang com peças (faltam posições verificadas); auditoria por hash dos 400 pares não feita; R=3 não comparado.
-- Processo: `conda run` quebra com argumento multilinha; usei o python do ambiente direto.
+## Pendências
+- Zugzwang com peças (candidatas via Stockfish, sem criar o teste); killers/history e depois LMR; R=3/adaptativo; D16 e botão de treinar parados.
+- **Regra nova**: tarefas longas gravam progresso parcial e permitem retorno parcial.
 
 ## Perguntas para o Larry
-- Medir o `nullmove` contra o Stockfish 1800 agora?
-- Próxima técnica: LMR (depende do null-move estar estável) ou killers/history? D16 e botão de treinar seguem parados.
+- Na próxima sessão: retomo as candidatas de zugzwang (com saída incremental) ou vou direto para killers/history?
