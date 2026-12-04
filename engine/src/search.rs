@@ -86,6 +86,9 @@ pub struct Control {
     pub no_null: bool,
     /// Redução R do null-move (padrão `NULL_R`). Só para experimentos.
     pub null_r: Option<u32>,
+    /// Desliga killers e history (lances quietos voltam à ordem do gerador). Só para testes e
+    /// comparações: a ordenação não pode mudar o valor da raiz sem poda, só o custo.
+    pub no_ordering: bool,
 }
 
 /// Redução do null-move pruning: depois de "passar a vez", a busca de verificação tem
@@ -116,6 +119,52 @@ struct Ctx {
     /// `pv[ply][..pv_len[ply]]`: melhor linha a partir daquele ply.
     pv: Box<[[Move; MAX_PV]; MAX_PV]>,
     pv_len: [usize; MAX_PV + 1],
+    /// Dois lances quietos que causaram corte em cada ply (heurística dos killers).
+    killers: Box<[[Move; 2]; KILLER_PLIES]>,
+    /// Pontuação de history: quanto cada lance quieto (cor, de, para) costuma causar corte.
+    history: Box<[i32; 2 * 64 * 64]>,
+}
+
+/// Teto de plies com tabela de killers (além disso, o ply é limitado ao último índice).
+const KILLER_PLIES: usize = 256;
+
+/// Limite do valor de history. Fica abaixo de qualquer nota de killer e de captura.
+const HISTORY_MAX: i32 = 16_384;
+const KILLER_SCORE: i32 = 90_000;
+
+fn history_idx(color: usize, m: Move) -> usize {
+    (color * 64 + m.from as usize) * 64 + m.to as usize
+}
+
+impl Ctx {
+    /// History com "gravidade": o valor cresce com `bonus` mas satura em `HISTORY_MAX`, e um
+    /// `bonus` negativo (lance que foi tentado e não cortou) puxa para baixo.
+    fn history_update(&mut self, color: usize, m: Move, bonus: i32) {
+        let h = &mut self.history[history_idx(color, m)];
+        *h += bonus - *h * bonus.abs() / HISTORY_MAX;
+    }
+
+    fn record_quiet_cutoff(
+        &mut self,
+        color: usize,
+        ply: usize,
+        depth: u32,
+        m: Move,
+        tried: &[Move],
+    ) {
+        let k = &mut self.killers[ply.min(KILLER_PLIES - 1)];
+        if k[0] != m {
+            k[1] = k[0];
+            k[0] = m;
+        }
+        let bonus = (depth * depth).min(1600) as i32;
+        self.history_update(color, m, bonus);
+        for &t in tried {
+            if t != m {
+                self.history_update(color, t, -bonus);
+            }
+        }
+    }
 }
 
 impl Ctx {
@@ -131,6 +180,8 @@ impl Ctx {
             tt: TranspositionTable::disabled(),
             pv: Box::new([[NULL_MOVE; MAX_PV]; MAX_PV]),
             pv_len: [0; MAX_PV + 1],
+            killers: Box::new([[NULL_MOVE; 2]; KILLER_PLIES]),
+            history: Box::new([0; 2 * 64 * 64]),
         }
     }
 
@@ -225,7 +276,7 @@ fn tactical_moves(board: &Board) -> MoveList {
 }
 
 /// Entrega os lances do mais promissor ao menos: o lance `first` (se houver), depois capturas
-/// em ordem MVV-LVA, depois os quietos na ordem do gerador. Seleção preguiçosa: acha o próximo
+/// em ordem MVV-LVA, depois os quietos: killers do ply e, no resto, ordem de history. Seleção preguiçosa: acha o próximo
 /// só quando pedido, porque a maioria dos nós corta antes de usar todos os lances.
 ///
 /// A ordem não muda o valor da busca (a poda é exata), só quantos nós ela visita.
@@ -236,13 +287,27 @@ struct MovePicker {
 }
 
 impl MovePicker {
-    fn new(board: &Board, moves: MoveList, first: Option<Move>) -> MovePicker {
+    fn new(
+        board: &Board,
+        moves: MoveList,
+        first: Option<Move>,
+        order: Option<(&[Move; 2], &[i32; 2 * 64 * 64])>,
+    ) -> MovePicker {
         let mut scores = [0i32; 256];
+        let color = board.side.idx();
         for (i, &m) in moves.as_slice().iter().enumerate() {
             scores[i] = if Some(m) == first {
                 i32::MAX
             } else if is_tactical(board, m) {
                 CAPTURE_BONUS + mvv_lva(board, m)
+            } else if let Some((killers, history)) = order {
+                if m == killers[0] {
+                    KILLER_SCORE
+                } else if m == killers[1] {
+                    KILLER_SCORE - 1
+                } else {
+                    history[history_idx(color, m)]
+                }
             } else {
                 0
             };
@@ -599,9 +664,18 @@ fn alpha_beta(
     }
     let mut best = -INF;
     let mut best_move = None;
-    let mut picker = MovePicker::new(&game.board, moves, tt_move);
+    let order = if ctx.control.no_ordering {
+        None
+    } else {
+        Some((&ctx.killers[pl.min(KILLER_PLIES - 1)], &*ctx.history))
+    };
+    let mut picker = MovePicker::new(&game.board, moves, tt_move, order);
+    let color = game.board.side.idx();
+    let mut tried = [NULL_MOVE; 64];
+    let mut n_tried = 0;
     let mut first = true;
     while let Some(m) = picker.next() {
+        let quiet = !is_tactical(&game.board, m);
         game.play(m);
         let score = search_child(
             game,
@@ -628,7 +702,14 @@ fn alpha_beta(
             }
         }
         if alpha >= beta {
+            if quiet && !ctx.control.no_ordering {
+                ctx.record_quiet_cutoff(color, pl, depth, m, &tried[..n_tried]);
+            }
             break; // o adversário já tem uma alternativa melhor: este ramo não será escolhido
+        }
+        if quiet && n_tried < tried.len() {
+            tried[n_tried] = m;
+            n_tried += 1;
         }
     }
     let bound = if best <= alpha_orig {
@@ -660,7 +741,12 @@ fn root_search(
     let mut best_move = moves.as_slice()[0];
     let mut best_score = -INF;
     let mut alpha = -INF;
-    let mut picker = MovePicker::new(&game.board, moves, first);
+    let order = if ctx.control.no_ordering {
+        None
+    } else {
+        Some((&ctx.killers[0], &*ctx.history))
+    };
+    let mut picker = MovePicker::new(&game.board, moves, first, order);
     let mut first = true;
     while let Some(m) = picker.next() {
         game.play(m);
