@@ -5,7 +5,7 @@ Data: 2026-12-04 (a medição começou após a meia-noite). Régua **relativa** 
 ## Comando
 
 ```
-python tools/experimento.py referencia --exe tools/bin/campeoes/nullmove.exe --versao "v3: v2 + xeque + null-move" --commit 282321d --elo-ref 2000 --pares 100 --tc 10+0.1 --kind reference --nota "..."
+python tools/experimento.py referencia --exe tools/bin/campeoes/nullmove.exe --versao "v3: v2 + xeque + null-move" --commit 282321d --elo-ref 2000 --pares 100 --tc 10+0.1 --kind ladder --nota "..."
 C:\xadrez_bin\ref\fastchess.exe -engine cmd=C:/xadrez_bin/ref/cand.exe name=cand -engine cmd=C:/xadrez_bin/ref/stockfish.exe name=camp option.UCI_LimitStrength=true option.UCI_Elo=2000 -each proto=uci tc=10+0.1 -openings file=C:/xadrez_bin/ref/8moves_v3.pgn format=pgn order=sequential plies=16 -games 2 -rounds 100 -repeat -concurrency 5 -report penta=true -ratinginterval 10 -pgnout file=C:/xadrez_bin/ref/ref.pgn
 ```
 
@@ -23,7 +23,7 @@ C:\xadrez_bin\ref\fastchess.exe -engine cmd=C:/xadrez_bin/ref/cand.exe name=cand
 | Score | **58,25%** |
 | Elo relativo | **+57,9, IC95 [+7,3, +111,0]** |
 
-58,25% fica entre 25% e 75%, então **não subi de degrau** (2200). Linha acrescentada em `historico_elo.jsonl` com `cpu_antes_pct`.
+58,25% fica entre 25% e 75%, então **não subi de degrau** (2200). Linha acrescentada em `historico_elo.jsonl` com `cpu_antes_pct` e `kind: ladder` (o `referencia` gravou `reference`, e o teste do histórico exige uma única referência fixa, 1800; corrigi o dado).
 
 ## Leitura
 
