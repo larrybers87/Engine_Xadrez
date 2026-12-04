@@ -257,3 +257,11 @@ Extensão do mesmo teste (limites [0,5], campeão `tt`, 8+0.08, aberturas em ord
 - Ao rodar o `pre_push` completo apareceram 4 testes de `tests/search.rs` (equivalência com o minimax) que também quebravam, escondidos atrás do `mates.rs` (o `cargo test` para no primeiro binário que falha). Passaram a usar `Control::no_check_ext`, pois os minimax de referência não estendem.
 - **Merge squash** `908251b` na `main`; campeão `tools/bin/campeoes/xeque.exe` (SHA-256 difere do binário do SPRT por causa do caminho de build; mesma busca: `go depth 6` da posição inicial dá 147.071 nós nos dois).
 - Processo: `conda run` quebra com `--mensagem` multilinha; o `promover` foi chamado com o python do ambiente direto.
+
+### 10.6 Null-move pruning (2026-12-03, noite)
+
+- `exp/nullmove` (`09365c0`), R=2, salvaguardas: sem xeque, sem dois nulos, só janela nula, só com peça não-peão para o lado a jogar, `depth > R`, sem beta de mate, avaliação estática ≥ beta (esta última acréscimo meu). Testes em `engine/tests/nullmove.rs` (reversível/hash, finais de peões idênticos com e sem nulo, redução de nós). `mates.rs` passa com 250.000.
+- Nós em profundidade 7: 55,0 M → 22,2 M (0,40x). Profundidade média com 300 mil nós: 5,53 → 6,17.
+- **SPRT [0,5] contra `xeque`, 8+0.08: H1 aceita com 400 pares, +109,9 Elo, IC95 [+89,0, +131,6], LLR 4,216.** Sem aborto (CPU 9,7% e 2,8%).
+- Merge squash `282321d`; campeão `tools/bin/campeoes/nullmove.exe`. Relatório `docs/medicoes/2026-12-03_nullmove.md`.
+- Pendências: teste de zugzwang com peças (precisa de posições verificadas), auditoria por hash dos 400 pares, medir o campeão contra o Stockfish 1800 (self-play infla), comparar R=3. Fila: LMR, killers/history, aspiration, SEE, futility.
