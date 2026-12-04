@@ -82,7 +82,15 @@ pub struct Control {
     pub no_pvs: bool,
     /// Desliga a extensão de xeque. Só para testes e comparações de custo.
     pub no_check_ext: bool,
+    /// Desliga o null-move pruning. Só para testes e comparações.
+    pub no_null: bool,
+    /// Redução R do null-move (padrão `NULL_R`). Só para experimentos.
+    pub null_r: Option<u32>,
 }
+
+/// Redução do null-move pruning: depois de "passar a vez", a busca de verificação tem
+/// `depth - 1 - R` plies. R = 2 é o valor clássico e conservador.
+const NULL_R: u32 = 2;
 
 const MAX_PV: usize = 64;
 
@@ -101,6 +109,8 @@ struct Ctx {
     /// Falso na profundidade 1, que sempre completa.
     interruptible: bool,
     control: Control,
+    /// O nó que está sendo aberto veio de um lance nulo (proíbe dois nulos seguidos).
+    after_null: bool,
     /// Tabela de transposição (desligada por padrão: tamanho 0).
     tt: TranspositionTable,
     /// `pv[ply][..pv_len[ply]]`: melhor linha a partir daquele ply.
@@ -117,6 +127,7 @@ impl Ctx {
             tick: 0,
             interruptible: false,
             control: control.clone(),
+            after_null: false,
             tt: TranspositionTable::disabled(),
             pv: Box::new([[NULL_MOVE; MAX_PV]; MAX_PV]),
             pv_len: [0; MAX_PV + 1],
@@ -458,6 +469,19 @@ fn search_child(
     score
 }
 
+/// O lado a jogar tem cavalo, bispo, torre ou dama? (Proteção contra zugzwang do null-move.)
+fn tem_peca_pesada(board: &Board) -> bool {
+    let c = board.side.idx();
+    [
+        PieceType::Knight,
+        PieceType::Bishop,
+        PieceType::Rook,
+        PieceType::Queen,
+    ]
+    .iter()
+    .any(|p| board.pieces[c][p.idx()] != 0)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn alpha_beta(
     game: &mut Game,
@@ -482,12 +506,14 @@ fn alpha_beta(
     // Extensão de xeque: quem está em xeque tem poucas respostas e a posição é instável, então
     // a busca ganha 1 ply aqui (até `MAX_CHECK_EXT` por caminho). Vem antes do teste de
     // horizonte: um nó de profundidade 0 em xeque passa a ser buscado, não avaliado.
-    let (depth, ext) = if ext < MAX_CHECK_EXT && !ctx.control.no_check_ext && game.board.in_check()
-    {
+    let in_check = game.board.in_check();
+    let (depth, ext) = if ext < MAX_CHECK_EXT && !ctx.control.no_check_ext && in_check {
         (depth + 1, ext + 1)
     } else {
         (depth, ext)
     };
+    // `after_null` só vale para o nó logo abaixo de um lance nulo: lê e zera.
+    let after_null = std::mem::replace(&mut ctx.after_null, false);
     if depth == 0 {
         if qdepth > 0 {
             return quiescence(&mut game.board, ply, alpha, beta, qdepth, &mut ctx.nodes);
@@ -528,6 +554,43 @@ fn alpha_beta(
             if corta {
                 return v;
             }
+        }
+    }
+    // Null-move pruning: se, mesmo passando a vez, o lado a jogar ainda faz `beta` (busca
+    // reduzida), um lance de verdade faria ao menos isso, e o nó é cortado. Salvaguardas:
+    // nada de nulo em xeque (passar a vez seria ilegal), dois seguidos, nós de janela cheia
+    // (PV), nem sem peça que não seja peão para o lado a jogar (zugzwang: em finais de
+    // peões passar a vez pode ser pior que qualquer lance, e a premissa falha). Também só
+    // com avaliação estática já >= beta e sem beta de mate (um nulo "vencedor" não prova mate).
+    let r = ctx.control.null_r.unwrap_or(NULL_R);
+    if !ctx.control.no_null
+        && !in_check
+        && !after_null
+        && beta - alpha == 1
+        && depth > r
+        && beta.abs() < MATE - 100
+        && tem_peca_pesada(&game.board)
+        && evaluate(&game.board) >= beta
+    {
+        game.play_null();
+        ctx.after_null = true;
+        let v = -alpha_beta(
+            game,
+            depth - 1 - r,
+            ply + 1,
+            -beta,
+            -beta + 1,
+            qdepth,
+            ext,
+            ctx,
+        );
+        ctx.after_null = false;
+        game.undo();
+        if ctx.stopped {
+            return 0;
+        }
+        if v >= beta {
+            return beta;
         }
     }
     let moves = game.board.legal_moves();
