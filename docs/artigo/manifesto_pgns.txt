@@ -1,0 +1,69 @@
+# Manifesto do backup dos PGNs dos SPRTs (gerado em 2026-12-04)
+# Originais em C:\xadrez_bin\exp\<pasta>\ ; comprimidos em C:\xadrez_bin\backup_artigo\<pasta>.zip
+# Formato: SHA-256  tamanho_bytes  arquivo  [partidas]
+# Incluídos: partidas*.pgn e config.json de cada pasta. O livro 8moves_v3.pgn (cópia em cada pasta) fica de fora; seu hash está no fim.
+# Contagem de partidas = ocorrências de '[Event ' no PGN. tt: 231 (115 pares = 230 jogos): um jogo a mais; provável par incompleto na parada do SPRT com concorrência 5 [hipótese, não verificada].
+
+## e2e-teste
+675ca0eae8eda6c711afd2c82516366fc20ef568bf0d1c7b7a89b7ede1bccdea  8542  e2e-teste.zip (comprimido)
+29539685b628015d82d688b5c0e0779a5c53db95b7ac4a6db4119cf0872d66d8  3602  e2e-teste/config.json
+0d9165183bf9248cb1206961e6d5e625b2f690673cb9d9cec92cd5d41fbe72ab  54474  e2e-teste/partidas.pgn  [16 partidas]
+
+## nullmove_ext
+ddb31bbd213014ce2c2e6fbb3782d3b1521e364fd2461a8667738834054708c3  785320  nullmove_ext.zip (comprimido)
+b619eaa91d790477e5ef5ab1f33e2e784e36b6497b6e80cb8a0668fa4c01e918  3634  nullmove_ext/config.json
+92af4d75ec364aff97ed44df3af223d062c05f49db5adf0d89fde1a1e6a3ba77  1448267  nullmove_ext/partidas_1.pgn  [400 partidas]
+cf00c8eb53770b59333010ff67a2960fcecfc9cacdbd18b9f480589ae3f8fe1d  1495804  nullmove_ext/partidas_201.pgn  [400 partidas]
+
+## pvs
+62fd4b65ebcdcc9d0f91ef5bfa99b2f776ba9045358287c8108d5d54996563d5  735669  pvs.zip (comprimido)
+00c37ea7645bd9d3d30f7cf0a24e8545b53c9dd8c7eb8c0e9480a71184169797  3594  pvs/config.json
+bb05c84908ad6723b25cfbc20bf9822dd2dd1b53f967021579f26584a015e043  2861250  pvs/partidas.pgn  [800 partidas]
+
+## pvs_ext
+e2c782193d69affcde989dd3347253f712ced672e83b319a54d37601c030e91e  1093291  pvs_ext.zip (comprimido)
+dcba2cb2c3a11fe0625de3d68f83034982d4b70761944aac5aac4458e1795e9f  3616  pvs_ext/config.json
+eef67d89b8573b3fee9fe028af58ba037c7d7acc40660f84ea77e46ea9e97dcf  1413411  pvs_ext/partidas_401.pgn  [400 partidas]
+573ae90e7351994f811f5d888515866dac6dbb6a9f5cbdd493f0b871809e411b  1404120  pvs_ext/partidas_601.pgn  [400 partidas]
+f49da86c1dd7b0c4f2c60c139cdaa49cf8c8b326b1cf2354dcf4445495a091db  1432599  pvs_ext/partidas_801.pgn  [400 partidas]
+
+## tt
+3fd196c8d514e70bff61c4c8edd9ad7412226b6a456c4e422e9e6b17579b42d6  213000  tt.zip (comprimido)
+2b95b7f144fbe21a4028ef7b942761f7ebd7a60ab3bc6049b6d8e0e453305cd4  3584  tt/config.json
+58ca577ea9586823afaf93da4a0c4ec962fc06d6c10f3197ff34e01c6ed95fb5  802250  tt/partidas.pgn  [231 partidas]
+
+## tt_diag1
+c844e0ccb3da0b9168ce13b0f9576c38f2e35fc506b81d725ee90b38888c244e  185356  tt_diag1.zip (comprimido)
+350f2b64d1201f9cd6d4af2d4676f2a1fef9e0288551db96ac95721ce9f1a7c5  3606  tt_diag1/config.json
+e53547bd9dbe20779b646046cfc590c3dfd6c5ece876df31d38516fb17d669d4  711942  tt_diag1/partidas.pgn  [200 partidas]
+
+## tt_diag2
+c75849d99c5a93e29eb50e608175b1b71340b9ecd9efd6ab6ecb335220cf1295  182451  tt_diag2.zip (comprimido)
+2cae2cad23ffef29d4b5a14e71fd00f36f2eed6715e1f79f71c8f8c86367c597  3609  tt_diag2/config.json
+59c50a175e0bd024702c784d759fad51ffa979eafe23238620e57f788e978cbd  696312  tt_diag2/partidas.pgn  [200 partidas]
+
+## tt_logica_nos
+b8435ed31055fb1ecf503d543b458307e42c7b30ffcd342f4d25e8b2d2474821  70249  tt_logica_nos.zip (comprimido)
+f3b0aca838b84c90fb187b5221ed72890386d8ef9a6147ac8fe7c2c34fb39970  3627  tt_logica_nos/config.json
+9f8c78c1394fdca429e26e42cbbe0e58377afee29a63096e1ccd984843d0ad5b  292952  tt_logica_nos/partidas.pgn  [80 partidas]
+
+## xeque_ext
+37e2af924e144250887f9b8f9af92e8d46010935d7ceb95998f3bd9566358da7  1483675  xeque_ext.zip (comprimido)
+a7907efb8f0302e14e0da1a07665eb6b5df03b5afdc26390bb26359d9a4ccb16  3623  xeque_ext/config.json
+ffe4bdf73a7f5600e3241561a2634bb237aa8ebce701c1fc92601124a61f1490  1433546  xeque_ext/partidas_1.pgn  [400 partidas]
+8d1d4b3a83832211686499d9232fe397e2187f4fad3b5c64938b9062ff575eaa  1452023  xeque_ext/partidas_201.pgn  [400 partidas]
+37e31c52286ea950cf9ccf894a8f6d17362df7cc022c6048d8b711ee387541ba  1405431  xeque_ext/partidas_401.pgn  [400 partidas]
+06e3924af3907e5f60143bf38ce413e8edb6ff40ff5a716cc74667785d5c9abe  1424117  xeque_ext/partidas_601.pgn  [400 partidas]
+
+## Livro de aberturas 8moves_v3.pgn (cópia de cada pasta)
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  e2e-teste/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  nullmove_ext/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  pvs/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  pvs_ext/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  tt/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  tt_diag1/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  tt_diag2/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  tt_logica_nos/8moves_v3.pgn
+5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  xeque_ext/8moves_v3.pgn
+
+Verificação: cada zip foi descomprimido e o SHA-256 de cada arquivo conferido com o do original: TUDO OK
