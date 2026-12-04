@@ -1,17 +1,19 @@
 # Respostas do Claude Code para o chat
 
-Máx. ~40 linhas. Histórico em `docs/retomada/` (10 a 10.7) e `docs/medicoes/`.
+Máx. ~40 linhas. Histórico em `docs/retomada/` (10 a 10.8) e `docs/medicoes/`.
 
-## Sessão de 03 a 04/12/2026 (encerrada a pedido do Larry)
-- **T1 Stockfish 2000** (`2026-12-04_nullmove_stockfish2000.md`): `nullmove` fez **58,25%, +57,9 Elo, IC95 [+7,3, +111,0]** (100 pares, 10+0.1). Dentro de 25–75%: sem degrau acima. v1 fez 40,75% na mesma régua. 1ª tentativa abortou na trava (CPU 25,3%, causa desconhecida); a 2ª, com a trava e `cpu_antes_pct` 7,3, passou. Linha no `historico_elo.jsonl`.
-- **T2 (só relatório)**: os testes de equivalência rodam com o null-move ATIVO. Profundidades 1 a 3: nunca dispara (`depth > R`). Profundidade 4: dispara em 58/66 posições (`pvs.rs`, `tt.rs`). `search.rs` (minimax, prof. ≤ 3) nunca exercita o nulo. PVS e TT passam com o nulo disparando nas duas pontas, então não ficaram menos exigentes. Nada alterado.
-- **T3** feita: `pre_push` com `cargo test --no-fail-fast` (`5db93c0`) e comentário da exceção `no_check_ext` (`537da01`), na retomada 10.5 e 10.7. `pre_push` limpo, `main` enviada.
-- **T4 e T5 canceladas** por você. T4 ficou pela metade: 4000 posições de finais amostradas, comparação com/sem nulo rodou ~40 min sem gravar progresso e foi interrompida; nada no repositório. Como retomar está em 10.7.
-- Ordenação atual descrita (10.7): TT/lance anterior, depois capturas por MVV-LVA, depois quietos na ordem do gerador. Sem SEE, killers ou history.
+## Sessão de 04/12/2026 (manhã)
+- **T1 pulada** (decisão do Larry): tt_diag1/2 já feitos em 03/12 (`f1e0432`). Seção "Amanhã de manhã" marcada como concluída.
+- **T2** (`97bbfa1`): aborto da trava lista os 5 processos que mais usam CPU (nome, PID, %). Sensor/limiar intactos. Ainda não vimos um aborto real com a lista.
+- **T3** (`4ee658f`): `docs/artigo/README.md` e "Próximos passos" na retomada. Nada de LaTeX.
+- **T4** (`94eea06`): PGNs em zips (`C:\xadrez_bin\backup_artigo\`), manifesto SHA-256 no repositório, integridade conferida. Anomalia menor: pasta `tt` tem 231 jogos para 115 pares (hipótese: par incompleto; não verificado).
+- **T5** `exp/ordenacao` (killers + history): **SPRT [0,5] contra nullmove, H1 com 400 pares, +96,2 Elo, IC95 [+75,3, +117,7], LLR 3,693**. Nós prof. 7: 22,17 M para 17,21 M (0,78x); prof. média 6,17 para 6,37. Equivalência de valor testada (66 posições). Sem aborto de trava. Merge squash `680b161`, campeão `ordenacao.exe`. Relatório `2026-12-04_ordenacao.md`, lotes em JSONL, PGNs com checksum.
+- Ferramentas novas: `tools/sprt_lotes.py` (lotes com retomada, para na trava) e `tools/medir_nos.py` (reproduz exatamente os números antigos de nós).
 
 ## Pendências
-- Zugzwang com peças (candidatas via Stockfish, sem criar o teste); killers/history e depois LMR; R=3/adaptativo; D16 e botão de treinar parados.
-- **Regra nova**: tarefas longas gravam progresso parcial e permitem retorno parcial.
+- Medir `ordenacao` contra Stockfish (2000) e registrar no `historico_elo.jsonl` (marco promovido; self-play infla, +96 é suspeito de alto).
+- Fila: LMR, aspiration, SEE, futility. Adiados: zugzwang com peças, R=3, build reproduzível. D16 e botão de treinar parados.
 
 ## Perguntas para o Larry
-- Na próxima sessão: retomo as candidatas de zugzwang (com saída incremental) ou vou direto para killers/history?
+- Medir o `ordenacao` contra o Stockfish 2000 agora, ou ir direto para LMR?
+- Quer que eu audite o SPRT por hash como na PVS (800 jogos já conferidos: 800 distintos, 400 aberturas distintas)?
