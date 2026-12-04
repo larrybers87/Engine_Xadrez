@@ -6,11 +6,14 @@ Resumo para retomar o trabalho depois de uma pausa (ou numa conversa nova do Cla
 Leia junto com `CLAUDE.md`, `ROADMAP.md`, `docs/02_ARQUITETURA.md`, `docs/04_DECISOES.md` e `docs/07_ASSINATURA.md`.
 Este arquivo reúne o que foi dito e decidido no chat do claude.ai (pesquisa, desenho, prompts) e o que o Claude Code executou. Marcas: **[medido]** saiu do nosso teste; **[estimativa]** é número de fonte externa ou palpite; **[hipótese]** não verificado.
 
-## Amanhã de manhã (primeira tarefa)
+## Amanhã de manhã (primeira tarefa) — CONCLUÍDO em 03/12
 
-1. Rodar o diagnóstico de força da TT: `tt_diag1` (só cortes) e `tt_diag2` (só lance da TT) contra a `fase2`, 100 pares, 8+0.08, comandos na seção 6.1. **Se a trava de carga abortar (CPU acima de 20%), não insistir** (nada de `--forcar`): anotar como pendente e avisar o Larry.
-2. Escrever o relatório em `docs/medicoes/` (nome sugerido `AAAA-MM-DD_tt_diagnostico.md`) com a tabela de nós de 3.3 e os dois resultados de força, commit e push.
-3. Só depois, PVS em `exp/pvs` (seção 6.2). Parar e mostrar ao Larry depois do SPRT da PVS.
+1. [x] Diagnóstico de força da TT: `tt_diag1` e `tt_diag2` contra a `fase2`, 100 pares, 8+0.08. Concluído (commit `f1e0432`; ver seção 10).
+2. [x] Relatório em `docs/medicoes/2026-12-03_tt_diagnostico.md` (mais `_tt_diag1.md` e `_tt_diag2.md`). Concluído (`f1e0432`).
+3. [x] PVS em `exp/pvs`: SPRT aceito e promovida (seções 10 a 10.1).
+
+Estado atual e fila: seções 10 a 10.7 e "Próximos passos" abaixo.
+
 
 ## 0. Contexto do projeto e do Larry
 
@@ -278,3 +281,7 @@ Extensão do mesmo teste (limites [0,5], campeão `tt`, 8+0.08, aberturas em ord
 - **CANCELADO pelo Larry (04/12):** tarefa 4 (candidatas a zugzwang) e tarefa 5 (killers/history em `exp/ordenacao`). Estado da tarefa 4: extraí 245.972 posições distintas de finais (1 a 4 peças pesadas) das 14 PGNs dos SPRTs, amostrei 4000 e montei um teste temporário (com/sem nulo, profundidade 8) que rodou ~40 min sem escrever progresso (só gravava no fim); foi interrompido e o teste apagado. Nada ficou no repositório. Para retomar: reescrever o teste com saída incremental e amostra de ~1500, depois confirmar divergências ≥ 200 cp com o Stockfish em profundidade 25+.
 - **Regra de processo nova (pedido do Larry):** toda tarefa longa deve gravar progresso parcial e permitir retorno parcial (escrita incremental, contadores, logs por lote), para não perder o trabalho se for interrompida.
 - Pendências: zugzwang com peças, auditoria por hash do null-move (o chat disse que não precisa), R=3/adaptativo (depois), killers/history e depois LMR (com a ordenação descrita acima), D16 e botão de treinar parados.
+
+## Próximos passos
+
+- Artigo em LaTeX sobre o projeto (decidido pelo Larry em 03/12, ainda não iniciado). O que guardar desde já: `docs/artigo/README.md`.
