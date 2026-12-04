@@ -67,3 +67,10 @@ ffe4bdf73a7f5600e3241561a2634bb237aa8ebce701c1fc92601124a61f1490  1433546  xeque
 5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e  xeque_ext/8moves_v3.pgn
 
 Verificação: cada zip foi descomprimido e o SHA-256 de cada arquivo conferido com o do original: TUDO OK
+
+## ordenacao (SPRT killers/history, 2026-12-04)
+46aea822b453636a909490b5ba279a666f086f7e7cd7b6603c8acc95cdde5b4c  795484  ordenacao.zip (comprimido)
+9a51b081170943bf87c611b1c3ba60fc06bdb35340524d5ff1404c27a702b942  1489891  ordenacao/partidas_1.pgn  [400 partidas]
+482df8f18f8fe0f5e4e832e8a649dde0a46815b047ebefb405c58c29cb80a373  1495047  ordenacao/partidas_201.pgn  [400 partidas]
+5136e3ca7ad5d0b1f3d03be078989a852930444ea98c13d2a5d2995b4353bbc2  3622  ordenacao/config.json
+Verificação por descompressão: OK
