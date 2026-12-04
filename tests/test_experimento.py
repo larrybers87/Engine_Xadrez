@@ -315,6 +315,30 @@ def test_verificar_carga_aborta_acima_do_limite_e_forcar_ignora(monkeypatch):
     assert ex.verificar_carga() == 6.0
 
 
+def test_aborto_da_trava_lista_os_5_processos_que_mais_usam_cpu(monkeypatch):
+    from engine_xadrez.validation import experimento as ex
+
+    monkeypatch.setattr(ex, "carga_cpu", lambda: 35.0)
+    monkeypatch.setattr(
+        ex,
+        "top_processos_cpu",
+        lambda: [(f"p{i}.exe", 100 + i, 10.0 - i) for i in range(5)],
+    )
+    with pytest.raises(SystemExit) as erro:
+        ex.verificar_carga()
+    msg = str(erro.value)
+    assert "p0.exe (PID 100) 10.0%" in msg and "p4.exe (PID 104) 6.0%" in msg
+
+
+def test_top_processos_cpu_real_devolve_ate_n_ordenado():
+    from engine_xadrez.validation import experimento as ex
+
+    top = ex.top_processos_cpu(n=5, janela_s=0.2)
+    assert len(top) <= 5
+    assert [x[2] for x in top] == sorted((x[2] for x in top), reverse=True)
+    assert all(isinstance(nome, str) and pid >= 0 for nome, pid, _ in top)
+
+
 def test_referencia_aborta_com_a_cpu_ocupada_antes_de_qualquer_jogo(monkeypatch, tmp_path):
     from engine_xadrez.validation import experimento as ex
 

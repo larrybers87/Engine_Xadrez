@@ -192,6 +192,34 @@ def carga_cpu(amostras: int = 5, janela_s: float = 1.0) -> float:
     return sum(vals) / len(vals)
 
 
+def top_processos_cpu(n: int = 5, janela_s: float = 1.0) -> list[tuple[str, int, float]]:
+    """Os `n` processos que mais usam CPU numa janela de `janela_s` segundo: (nome, PID, %).
+
+    O % é da CPU total (todos os núcleos lógicos), a mesma escala da trava. Serve só para
+    explicar um aborto: roda depois da decisão e não entra no valor que a trava mede.
+    Processos que somem ou negam acesso durante a janela são ignorados.
+    """
+    procs = []
+    for p in psutil.process_iter(["pid", "name"]):
+        if p.pid == 0:  # "System Idle Process" é o tempo ocioso, não um consumidor
+            continue
+        try:
+            p.cpu_percent(None)  # a 1ª chamada só arma o contador
+            procs.append(p)
+        except psutil.Error:
+            continue
+    time.sleep(janela_s)
+    nucleos = psutil.cpu_count(logical=True) or 1
+    linhas = []
+    for p in procs:
+        try:
+            linhas.append((p.info["name"] or "?", p.pid, p.cpu_percent(None) / nucleos))
+        except psutil.Error:
+            continue
+    linhas.sort(key=lambda x: x[2], reverse=True)
+    return linhas[:n]
+
+
 def verificar_carga(forcar: bool = False) -> float:
     """Mede a carga e aborta (`SystemExit`) se passar de `LIMITE_CARGA_PCT`, salvo `forcar`.
 
@@ -200,9 +228,15 @@ def verificar_carga(forcar: bool = False) -> float:
     """
     carga = carga_cpu()
     if carga > LIMITE_CARGA_PCT and not forcar:
+        try:
+            top = top_processos_cpu()
+            detalhe = "; ".join(f"{nome} (PID {pid}) {pct:.1f}%" for nome, pid, pct in top)
+        except (psutil.Error, OSError) as erro:  # diagnóstico nunca pode esconder o aborto
+            detalhe = f"indisponível ({erro})"
         raise SystemExit(
             f"CPU com {carga:.1f}% de uso (limite {LIMITE_CARGA_PCT:.0f}%): feche o que estiver "
-            "pesado (medição por tempo exige máquina quieta) ou use --forcar"
+            "pesado (medição por tempo exige máquina quieta) ou use --forcar\n"
+            f"5 processos que mais usam CPU agora (% da CPU total): {detalhe}"
         )
     return carga
 
