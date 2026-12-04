@@ -14,7 +14,9 @@ const QFULL: u32 = 64; // = MAX_PLY (quiescência sem limite prático)
 
 /// Busca de profundidade fixa SEM a extensão de xeque. Os minimax de referência não estendem,
 /// então a equivalência de valor só vale com a extensão desligada (ela muda o valor de propósito;
-/// seus testes estão em `xeque.rs`).
+/// seus testes estão em `xeque.rs`). Esta é uma exceção deliberada, registrada na retomada
+/// (seção 10.5): estes testes falhavam com a extensão ligada e ficaram escondidos atrás de
+/// `mates.rs` até o `pre_push` passar a usar `cargo test --no-fail-fast`.
 fn sem_ext(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
     let ctl = Control {
         no_check_ext: true,
