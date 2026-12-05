@@ -74,3 +74,8 @@ Verificação: cada zip foi descomprimido e o SHA-256 de cada arquivo conferido 
 482df8f18f8fe0f5e4e832e8a649dde0a46815b047ebefb405c58c29cb80a373  1495047  ordenacao/partidas_201.pgn  [400 partidas]
 5136e3ca7ad5d0b1f3d03be078989a852930444ea98c13d2a5d2995b4353bbc2  3622  ordenacao/config.json
 Verificação por descompressão: OK
+
+## ref_ordenacao_sf2000 (ordenacao.exe 680b161 contra Stockfish 2000, 10+0.1, 100 pares, 04/12 23:28-23:46 local)
+02c021f855b277886b02e5b4ccc1429951d09de7b39d19a761b083d8a0f687a7  917983  ref_ordenacao_sf2000.zip (comprimido)
+d90fa9d16e6f9c8a58b742b683b5eda23724e15455bb2c6eaa07c4da83ba3703  3268998  ref_ordenacao_sf2000/ref.pgn  [1000 partidas: arquivo acumulado das 5 medições contra o Stockfish em C:­rez_binef; as últimas 200 são desta medição]
+Verificação por descompressão: OK
