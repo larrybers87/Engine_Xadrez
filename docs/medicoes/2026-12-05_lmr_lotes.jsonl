@@ -1,0 +1,1 @@
+{"quando": "2026-12-05T03:25:36+00:00", "lote": 1, "start": 1, "pares_lote": 200, "penta_lote": [15, 33, 61, 54, 37], "penta_acum": [15, 33, 61, 54, 37], "pares_acum": 200, "llr": 1.211332951386466, "elo": 56.9632583412435, "ic95": [28.347142309904534, 86.36832684609338], "cpu_antes_pct": 9.1, "duracao_s": 1683, "pgn": "C:\\xadrez_bin\\exp\\lmr\\partidas_1.pgn"}
