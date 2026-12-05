@@ -77,5 +77,5 @@ Verificação por descompressão: OK
 
 ## ref_ordenacao_sf2000 (ordenacao.exe 680b161 contra Stockfish 2000, 10+0.1, 100 pares, 04/12 23:28-23:46 local)
 02c021f855b277886b02e5b4ccc1429951d09de7b39d19a761b083d8a0f687a7  917983  ref_ordenacao_sf2000.zip (comprimido)
-d90fa9d16e6f9c8a58b742b683b5eda23724e15455bb2c6eaa07c4da83ba3703  3268998  ref_ordenacao_sf2000/ref.pgn  [1000 partidas: arquivo acumulado das 5 medições contra o Stockfish em C:­rez_binef; as últimas 200 são desta medição]
+d90fa9d16e6f9c8a58b742b683b5eda23724e15455bb2c6eaa07c4da83ba3703  3268998  ref_ordenacao_sf2000/ref.pgn  [1000 partidas: arquivo acumulado das 5 medições contra o Stockfish em C:\xadrez_bin\ref; as últimas 200 são desta medição]
 Verificação por descompressão: OK
