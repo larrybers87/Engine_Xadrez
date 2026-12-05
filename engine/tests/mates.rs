@@ -84,3 +84,49 @@ fn mate_em_3_e_achado_dentro_do_limite_de_nos() {
         falhas.join("\n")
     );
 }
+
+/// Diagnóstico (não é teste): nós das 12 posições, sem limite, com e sem LMR.
+/// `cargo test --release --test mates -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn diagnostico_nos_com_e_sem_lmr() {
+    use xadrez::search::{search_iterative_ctl, Control};
+    let rodar = |fen: &str, no_lmr: bool| {
+        let ctl = Control {
+            no_lmr,
+            ..Control::default()
+        };
+        let mut g = Game::from_fen(fen).unwrap();
+        search_iterative_ctl(
+            &mut g,
+            Limits {
+                max_depth: 10,
+                max_nodes: u64::MAX,
+            },
+            &ctl,
+            &mut |_| {},
+        )
+    };
+    let (mut ta, mut tb) = (0u64, 0u64);
+    for (fen, solucoes) in posicoes() {
+        let a = rodar(&fen, true);
+        let b = rodar(&fen, false);
+        let la = a.best.map(|m| m.to_uci()).unwrap_or_default();
+        let lb = b.best.map(|m| m.to_uci()).unwrap_or_default();
+        ta += a.nodes;
+        tb += b.nodes;
+        eprintln!(
+            "{fen} | sem LMR {:>7} (prof {}, {}, {}) | com LMR {:>7} (prof {}, {}, {}) | razão {:.2}",
+            a.nodes,
+            a.depth,
+            la,
+            solucoes.contains(&la),
+            b.nodes,
+            b.depth,
+            lb,
+            solucoes.contains(&lb),
+            b.nodes as f64 / a.nodes as f64
+        );
+    }
+    eprintln!("total sem LMR {ta}, com LMR {tb}");
+}

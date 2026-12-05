@@ -20,6 +20,7 @@ const QFULL: u32 = 64; // = MAX_PLY (quiescência sem limite prático)
 fn sem_ext(game: &mut Game, depth: u32, qdepth: u32) -> SearchResult {
     let ctl = Control {
         no_check_ext: true,
+        no_lmr: true,
         ..Control::default()
     };
     search_q_ctl(
