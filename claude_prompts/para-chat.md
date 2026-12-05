@@ -1,19 +1,18 @@
 # Respostas do Claude Code para o chat
 
-Máx. ~40 linhas. Histórico em `docs/retomada/` (10 a 10.8) e `docs/medicoes/`.
+Máx. ~40 linhas. Histórico em `docs/retomada/` (10 a 10.9) e `docs/medicoes/`.
 
-## Sessão de 04/12/2026 (manhã)
-- **T1 pulada** (decisão do Larry): tt_diag1/2 já feitos em 03/12 (`f1e0432`). Seção "Amanhã de manhã" marcada como concluída.
-- **T2** (`97bbfa1`): aborto da trava lista os 5 processos que mais usam CPU (nome, PID, %). Sensor/limiar intactos. Ainda não vimos um aborto real com a lista.
-- **T3** (`4ee658f`): `docs/artigo/README.md` e "Próximos passos" na retomada. Nada de LaTeX.
-- **T4** (`94eea06`): PGNs em zips (`C:\xadrez_bin\backup_artigo\`), manifesto SHA-256 no repositório, integridade conferida. Anomalia menor: pasta `tt` tem 231 jogos para 115 pares (hipótese: par incompleto; não verificado).
-- **T5** `exp/ordenacao` (killers + history): **SPRT [0,5] contra nullmove, H1 com 400 pares, +96,2 Elo, IC95 [+75,3, +117,7], LLR 3,693**. Nós prof. 7: 22,17 M para 17,21 M (0,78x); prof. média 6,17 para 6,37. Equivalência de valor testada (66 posições). Sem aborto de trava. Merge squash `680b161`, campeão `ordenacao.exe`. Relatório `2026-12-04_ordenacao.md`, lotes em JSONL, PGNs com checksum.
-- Ferramentas novas: `tools/sprt_lotes.py` (lotes com retomada, para na trava) e `tools/medir_nos.py` (reproduz exatamente os números antigos de nós).
+## Sessão de 04 a 05/12/2026
+- **Auditoria por hash da ordenação**: `cand.exe` do SPRT = `candidatos/ordenacao.exe` (byte a byte). O campeão `ordenacao.exe` tem outro hash (caminho de build), mas `engine/` de `680b161` é idêntico ao testado e os nós batem (17.208.683 em prof. 7; prof. média 6,37).
+- **`ordenacao` contra Stockfish 2000** (10+0.1, 100 pares): **54,5%, +31,4 Elo, IC95 [-12,4, +76,2]**. A v3 tinha +57,9. A régua externa **não confirma o +96** do self-play (ICs se sobrepõem; 100 pares não separam v3 de v4). Não citar +96 como força absoluta. Linha no `historico_elo.jsonl`, PGN com checksum.
+- **LMR (`exp/lmr`, `d57b061`, só local)**: R=1, 4º lance em diante, quietos sem xeque/killer. Nós prof. 7: 17,21 M para 8,51 M (0,49x); prof. média 6,37 para 6,97. Testes de equivalência de TT e ordenação passam com `no_lmr`.
+- **`mates.rs` falha com o LMR**: 2 de 12 mates em 3 não saem em 250.000 nós (precisam de 264 mil e 383 mil). Não mexi no limite; bloqueia o merge até decisão do Larry. Por isso `exp/lmr` não foi enviada.
+- **SPRT do LMR [0,5] vs `ordenacao`: interrompido a pedido do Larry no lote 2.** Lote 1 (200 pares): LLR 1,211 de ±2,944, +57,0 Elo, IC95 [+28,3, +86,4]. Retomável (comando na retomada 10.9). Não decidido.
 
 ## Pendências
-- Medir `ordenacao` contra Stockfish (2000) e registrar no `historico_elo.jsonl` (marco promovido; self-play infla, +96 é suspeito de alto).
-- Fila: LMR, aspiration, SEE, futility. Adiados: zugzwang com peças, R=3, build reproduzível. D16 e botão de treinar parados.
+- Terminar o SPRT do LMR (lotes de 200, até 1200); auditoria por hash; Stockfish do LMR se promovido.
+- Fila: aspiration, SEE, futility. Adiados: zugzwang com peças, R=3, build reproduzível. D16 e botão de treinar parados.
 
 ## Perguntas para o Larry
-- Medir o `ordenacao` contra o Stockfish 2000 agora, ou ir direto para LMR?
-- Quer que eu audite o SPRT por hash como na PVS (800 jogos já conferidos: 800 distintos, 400 aberturas distintas)?
+- `mates.rs`: subir o limite de 250.000 (para ~500.000, folga sobre 383 mil) ou outra saída? Os mates em 3 passam a custar mais com o LMR; o valor achado é o mesmo, só leva mais nós.
+- Vale medir mais pares contra o Stockfish (ex.: 400) para separar v3 de v4 na régua externa?
