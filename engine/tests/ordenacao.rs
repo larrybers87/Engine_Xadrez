@@ -25,6 +25,7 @@ fn rodar(fen: &str, depth: u32, no_ordering: bool, tt_estrita: bool) -> (i32, u6
     };
     let ctl = Control {
         no_ordering,
+        no_lmr: true,
         ..Control::default()
     };
     let r = search_q_ctl(&mut Game::from_fen(fen).unwrap(), depth, 64, &mut tt, &ctl);

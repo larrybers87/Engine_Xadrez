@@ -10,7 +10,7 @@ mod common;
 
 use common::{posicoes_aleatorias, CANONICAS};
 use xadrez::search::{search, search_iterative};
-use xadrez::search::{search_iterative_tt, search_q_tt, Control, Limits, MATE};
+use xadrez::search::{search_iterative_tt, search_q_ctl, search_q_tt, Control, Limits, MATE};
 use xadrez::tt::TranspositionTable;
 use xadrez::Game;
 
@@ -185,10 +185,22 @@ fn repeticao_com_historico_nao_diverge_com_a_tt_estrita() {
     let mut divergencias = Vec::new();
     for (fen, lances) in casos {
         for depth in 1..=6 {
-            let sem = search(&mut com_historico(fen, lances), depth);
+            // LMR desligada: ela poda de propósito e o valor passa a depender da TT.
+            let ctl = Control {
+                no_lmr: true,
+                ..Control::default()
+            };
+            let mut sem_tt = TranspositionTable::disabled();
+            let sem = search_q_ctl(
+                &mut com_historico(fen, lances),
+                depth,
+                64,
+                &mut sem_tt,
+                &ctl,
+            );
             let mut tt = TranspositionTable::new(16);
             tt.strict_depth = true;
-            let com = search_q_tt(&mut com_historico(fen, lances), depth, 64, &mut tt);
+            let com = search_q_ctl(&mut com_historico(fen, lances), depth, 64, &mut tt, &ctl);
             if com.score != sem.score {
                 divergencias.push(format!(
                     "{fen} d{depth}: sem {} com {}",
