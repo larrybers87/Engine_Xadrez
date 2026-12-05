@@ -292,6 +292,22 @@ Extensão do mesmo teste (limites [0,5], campeão `tt`, 8+0.08, aberturas em ord
 - **Ressalva**: +96 Elo em self-play é grande para −22% de nós; self-play infla. Falta medir o campeão contra o Stockfish (2000) e acrescentar linha no `historico_elo.jsonl`.
 - **Pendências**: Stockfish do `ordenacao`; LMR (agora com ordenação melhor), aspiration, SEE, futility; zugzwang com peças, R=3 e build reproduzível (adiados pelo Larry); D16 e botão de treinar parados.
 
+### 10.9 Sessão de 2026-12-04/05 (noite): auditoria, Stockfish 2000 e LMR (parcial)
+
+- **Auditoria por hash do SPRT da ordenação** (`docs/medicoes/2026-12-04_ordenacao_auditoria.md`): `cand.exe` do SPRT = `candidatos/ordenacao.exe` byte a byte (`0ffb4719...`); o campeão `ordenacao.exe` (`efa01b5d...`) difere no hash (caminho de build), mas `engine/` de `680b161` é idêntico ao commit testado e os dois binários dão os mesmos 17.208.683 nós em profundidade 7 e profundidade média 6,37.
+- **`ordenacao` contra Stockfish 2000** (10+0.1, 100 pares, `docs/medicoes/2026-12-04_ordenacao_stockfish2000.md`, `d0dbb35`): **54,5%, +31,4 Elo relativo, IC95 [-12,4, +76,2]**, CPU antes 11,5%. A v3 tinha +57,9: ICs se sobrepõem, **a régua externa não confirma o +96 do self-play** (nem mostra perda). Linha no `historico_elo.jsonl`; PGN (cumulativo, 1000 jogos; as últimas 200 são desta medição) no backup.
+- **LMR em `exp/lmr`** (`d57b061` + commit do lote 1, **só local, não enviada**: o `pre_push` falharia por `mates.rs`). R=1 a partir do 4º lance, profundidade >= 3, só quietos que não são killers/promoção, sem xeque (nó, nem do lance). `Control::no_lmr`; testes de TT e ordenação passam a usar `no_lmr` (LMR poda de propósito); `tests/lmr.rs` novo. Nós em profundidade 7: 17,21 M para 8,51 M (0,49x); profundidade média com 300 mil nós 6,37 para 6,97. Binário `candidatos/lmr.exe` SHA-256 `1f36d3d5327c2de1db81c8b6df5866e7c98832da80d54fb73b34201faa9f72a5`.
+- **`mates.rs` falha com o LMR**: 2 de 12 posições de mate em 3 (`1R6/8/R7/4k3/8/2K5/8/8 w` e `3Q4/3K4/8/7k/8/8/7P/8 w`) não acham o mate em 250.000 nós (precisam de 264 mil e 383 mil). **Decisão do Larry** (subir o limite, como no xeque, ou outra saída); não mexi.
+- **SPRT do LMR [0,5] contra `ordenacao`, 8+0.08: INTERROMPIDO no lote 2 a pedido do Larry.** Lote 1 (200 pares): [15,33,61,54,37], LLR 1,211, +57,0 Elo, IC95 [+28,3, +86,4], CPU 9,1%. Dados em `docs/medicoes/2026-12-05_lmr_lotes.jsonl`; PGN do lote 1 em `backup_artigo/lmr_parcial_lote1.zip`.
+- **Para retomar** (mesmos binários, não reconstruir; o lote 2 recomeça do zero, aberturas 201 a 400):
+  ```
+  git checkout exp/lmr
+  python tools/sprt_lotes.py --nome lmr --campeao tools/bin/campeoes/ordenacao.exe --candidato tools/bin/campeoes/candidatos/lmr.exe --elo0 0 --elo1 5 --tc 8+0.08 --lote 200 --max-pares 1200 --concurrency 5 --log docs/medicoes/2026-12-05_lmr_lotes.jsonl
+  ```
+  Máquina quieta antes (a trava aborta acima de 20% e então não insistir). Se chegar a 1200 sem decidir, parar e perguntar.
+- Ao decidir: relatório `docs/medicoes/2026-12-05_lmr.md` (nós, profundidade, pentanomiais por lote, SHA do commit e dos binários, PGNs comprimidos em `lmr.zip` com checksum). Merge só com SPRT aceito **e** `pre_push` limpo (depende da decisão sobre `mates.rs`).
+- Pendências: decisão sobre `mates.rs`; auditoria por hash do SPRT do LMR; Stockfish do LMR se promovido; aspiration, SEE, futility; adiados: zugzwang com peças, R=3, build reproduzível; D16 e botão de treinar parados.
+
 ## Próximos passos
 
 - Artigo em LaTeX sobre o projeto (decidido pelo Larry em 03/12, ainda não iniciado). O que guardar desde já: `docs/artigo/README.md`.
