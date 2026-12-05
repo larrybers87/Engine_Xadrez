@@ -89,11 +89,17 @@ pub struct Control {
     /// Desliga killers e history (lances quietos voltam à ordem do gerador). Só para testes e
     /// comparações: a ordenação não pode mudar o valor da raiz sem poda, só o custo.
     pub no_ordering: bool,
+    /// Desliga a redução de lances tardios (LMR). Só para testes e comparações de custo.
+    pub no_lmr: bool,
 }
 
 /// Redução do null-move pruning: depois de "passar a vez", a busca de verificação tem
 /// `depth - 1 - R` plies. R = 2 é o valor clássico e conservador.
 const NULL_R: u32 = 2;
+
+/// LMR: profundidade mínima do nó e índice (a partir de 0) do primeiro lance reduzível.
+const LMR_MIN_DEPTH: u32 = 3;
+const LMR_MIN_INDEX: u32 = 3;
 
 const MAX_PV: usize = 64;
 
@@ -522,8 +528,26 @@ fn search_child(
     first: bool,
     qdepth: u32,
     ext: u32,
+    reduce: u32,
     ctx: &mut Ctx,
 ) -> i32 {
+    // LMR: um lance tardio e quieto primeiro é testado com profundidade reduzida e janela nula;
+    // só se ele surpreender (passar de alpha) é buscado de novo na profundidade cheia.
+    if reduce > 0 {
+        let s = -alpha_beta(
+            game,
+            depth - reduce,
+            ply,
+            -alpha - 1,
+            -alpha,
+            qdepth,
+            ext,
+            ctx,
+        );
+        if s <= alpha || ctx.stopped {
+            return s;
+        }
+    }
     if first || ctx.control.no_pvs || beta - alpha == 1 {
         return -alpha_beta(game, depth, ply, -beta, -alpha, qdepth, ext, ctx);
     }
@@ -674,9 +698,24 @@ fn alpha_beta(
     let mut tried = [NULL_MOVE; 64];
     let mut n_tried = 0;
     let mut first = true;
+    let mut idx = 0u32;
     while let Some(m) = picker.next() {
         let quiet = !is_tactical(&game.board, m);
+        let killer = ctx.killers[pl.min(KILLER_PLIES - 1)].contains(&m);
         game.play(m);
+        // LMR (R = 1): só em lance tardio (4º em diante), quieto, que não é killer nem dá xeque,
+        // fora de xeque, com profundidade para reduzir.
+        let reduce = u32::from(
+            !ctx.control.no_lmr
+                && depth >= LMR_MIN_DEPTH
+                && idx >= LMR_MIN_INDEX
+                && quiet
+                && m.promo.is_none()
+                && !killer
+                && !in_check
+                && !game.board.in_check(),
+        );
+        idx += 1;
         let score = search_child(
             game,
             depth - 1,
@@ -686,6 +725,7 @@ fn alpha_beta(
             first,
             qdepth,
             ext,
+            reduce,
             ctx,
         );
         game.undo();
@@ -750,7 +790,7 @@ fn root_search(
     let mut first = true;
     while let Some(m) = picker.next() {
         game.play(m);
-        let score = search_child(game, depth - 1, 1, alpha, INF, first, qdepth, 0, ctx);
+        let score = search_child(game, depth - 1, 1, alpha, INF, first, qdepth, 0, 0, ctx);
         game.undo();
         first = false;
         if ctx.stopped {

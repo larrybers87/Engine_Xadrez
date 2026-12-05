@@ -271,6 +271,7 @@ impl Uci {
             no_null: false,
             null_r: None,
             no_ordering: false,
+            no_lmr: false,
         };
         let limits = Limits {
             max_depth: params.depth.unwrap_or(MAX_DEPTH).min(MAX_DEPTH),

@@ -84,3 +84,11 @@ Verificação por descompressão: OK
 e10e6497a851b3da1e9b4437773f3026b80d2fa3d536a0e77eabaf66a36218fc  385258  lmr_parcial_lote1.zip (comprimido)
 786bdba67ead7d201265832d7f39ad6514c0703dd490662a9b2110d520d4842a  1441458  lmr/partidas_1.pgn  [400 partidas]
 Verificacao por descompressao: OK
+
+## lmr (SPRT do LMR contra ordenacao, 2026-12-05; lotes 1-3, 600 pares)
+46e23df8127f69edc844c6897fa150d47399ea937583b8fd2754897412619531  1168400  lmr.zip (comprimido)
+786bdba67ead7d201265832d7f39ad6514c0703dd490662a9b2110d520d4842a  1441458  lmr/partidas_1.pgn  [400 partidas]
+bc3ea6d75114b5f817183873017aabdeaab72a65fe35bb9a176c559fc70aa203  1466681  lmr/partidas_201.pgn  [400 partidas]
+0b3322ddfe2e3363a53d884d31d356859d8e21b411b0b8f72ae423736ddab047  1452550  lmr/partidas_401.pgn  [400 partidas]
+c71cd015fa93b3dc2e490fc159962adef5b859ecff9069dbe9fe59f7e862d605  3600  lmr/config.json
+Verificacao por descompressao: OK
